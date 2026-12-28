@@ -1,0 +1,588 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Helper Primitives
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isPrimaryAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'starcscsalepur@gmail.com';
+    }
+
+    function isAdmin() {
+      return isPrimaryAdmin() ||
+        (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 128 &&
+        id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTrackingCode(code) {
+      return code is string &&
+        code.size() >= 3 &&
+        code.size() <= 40 &&
+        code.matches('^[A-Za-z0-9][A-Za-z0-9_\\-]{2,39}$');
+    }
+
+    function isValidPhone(phone) {
+      return phone is string &&
+        phone.size() == 10 &&
+        phone.matches('^[0-9]{10}$');
+    }
+
+    function isValidUrlOrPath(val) {
+      return val is string &&
+        val.size() <= 300 &&
+        (val == '' || val.matches('^(https://|http://|/).+$'));
+    }
+
+    function isValidDownloadUrl(val) {
+      return val is string &&
+        val.size() <= 500 &&
+        (val == '' || val.matches('^(https://|http://).+$'));
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints (Mirroring firebase-blueprint.json)
+    // -------------------------------------------------------------------------
+    function isValidSettings(data) {
+      return data.keys().hasAll([
+        'shopName', 'regionalLabel', 'proprietorName', 'heroHeadline',
+        'heroDescription', 'heroCtaText', 'heroImageUrl', 'aboutText',
+        'centerStatus', 'statusNote', 'phone', 'whatsapp', 'email',
+        'address', 'cityDistrict', 'mapUrl', 'weekdayHours', 'sundayHours',
+        'footerDisclaimer', 'requireTrackingOtp', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'shopName', 'regionalLabel', 'proprietorName', 'heroHeadline',
+        'heroDescription', 'heroCtaText', 'heroImageUrl', 'aboutText',
+        'centerStatus', 'statusNote', 'phone', 'whatsapp', 'email',
+        'address', 'cityDistrict', 'mapUrl', 'weekdayHours', 'sundayHours',
+        'footerDisclaimer', 'requireTrackingOtp', 'updatedAt'
+      ]) &&
+      data.shopName is string && data.shopName.size() >= 2 && data.shopName.size() <= 80 &&
+      data.regionalLabel is string && data.regionalLabel.size() <= 120 &&
+      data.proprietorName is string && data.proprietorName.size() <= 80 &&
+      data.heroHeadline is string && data.heroHeadline.size() >= 4 && data.heroHeadline.size() <= 140 &&
+      data.heroDescription is string && data.heroDescription.size() <= 400 &&
+      data.heroCtaText is string && data.heroCtaText.size() >= 1 && data.heroCtaText.size() <= 40 &&
+      isValidUrlOrPath(data.heroImageUrl) &&
+      data.aboutText is string && data.aboutText.size() <= 800 &&
+      data.centerStatus in ['open', 'break', 'closed'] &&
+      data.statusNote is string && data.statusNote.size() <= 140 &&
+      data.phone is string && data.phone.size() <= 20 &&
+      data.whatsapp is string && data.whatsapp.size() <= 20 &&
+      data.email is string && data.email.size() <= 100 &&
+      data.address is string && data.address.size() <= 240 &&
+      data.cityDistrict is string && data.cityDistrict.size() <= 100 &&
+      isValidUrlOrPath(data.mapUrl) &&
+      data.weekdayHours is string && data.weekdayHours.size() <= 80 &&
+      data.sundayHours is string && data.sundayHours.size() <= 80 &&
+      data.footerDisclaimer is string && data.footerDisclaimer.size() <= 240 &&
+      data.requireTrackingOtp is bool &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidDocumentsList(docs) {
+      return docs is list &&
+        docs.size() <= 20 &&
+        (docs.size() == 0 || (docs[0] is string && docs[0].size() >= 1 && docs[0].size() <= 120));
+    }
+
+    function isValidDocSpecsList(specs) {
+      return specs is list &&
+        specs.size() <= 20 &&
+        (specs.size() == 0 || (
+          specs[0] is map &&
+          specs[0].keys().hasOnly(['name', 'mandatory', 'allowUpload']) &&
+          specs[0].name is string && specs[0].name.size() >= 1 && specs[0].name.size() <= 120 &&
+          specs[0].mandatory is bool &&
+          specs[0].allowUpload is bool
+        ));
+    }
+
+    function isValidConditionsList(conds) {
+      return conds is list &&
+        conds.size() <= 10 &&
+        (conds.size() == 0 || (
+          conds[0] is map &&
+          conds[0].keys().hasOnly(['label', 'fee', 'feeText', 'pdfCondition', 'docs']) &&
+          conds[0].label is string && conds[0].label.size() >= 1 && conds[0].label.size() <= 160 &&
+          conds[0].fee is number && conds[0].fee >= 0 && conds[0].fee <= 100000 &&
+          conds[0].feeText is string && conds[0].feeText.size() <= 100 &&
+          conds[0].docs is list && conds[0].docs.size() <= 20
+        ));
+    }
+
+    function isValidCustomFieldsList(fields) {
+      return fields is list &&
+        fields.size() <= 12 &&
+        (fields.size() == 0 || (
+          fields[0] is map &&
+          fields[0].keys().hasOnly(['id', 'label', 'type', 'required', 'placeholder', 'options']) &&
+          fields[0].label is string && fields[0].label.size() >= 1 && fields[0].label.size() <= 100 &&
+          fields[0].type in ['text', 'number', 'tel', 'textarea', 'select'] &&
+          fields[0].required is bool
+        ));
+    }
+
+    function isValidService(data) {
+      return data.keys().hasAll([
+        'title', 'subtitle', 'category', 'description', 'fee', 'feeNote',
+        'processingTime', 'documents', 'featured', 'active', 'sortOrder',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'title', 'subtitle', 'category', 'pdfCategory', 'description', 'fee', 'feeNote',
+        'processingTime', 'documents', 'docSpecs', 'allowUpload', 'allowQty', 'qtyLabel',
+        'defaultQty', 'isBijliBill', 'isRationCardService', 'conditions', 'customFields',
+        'featured', 'active', 'sortOrder', 'createdAt', 'updatedAt'
+      ]) &&
+      data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+      data.subtitle is string && data.subtitle.size() <= 120 &&
+      data.category is string && data.category.size() >= 2 && data.category.size() <= 60 &&
+      (!('pdfCategory' in data) || (data.pdfCategory is string && data.pdfCategory.size() <= 60)) &&
+      data.description is string && data.description.size() <= 400 &&
+      data.fee is number && data.fee >= 0 && data.fee <= 100000 &&
+      data.feeNote is string && data.feeNote.size() <= 120 &&
+      data.processingTime is string && data.processingTime.size() <= 60 &&
+      isValidDocumentsList(data.documents) &&
+      (!('docSpecs' in data) || isValidDocSpecsList(data.docSpecs)) &&
+      (!('allowUpload' in data) || data.allowUpload is bool) &&
+      (!('allowQty' in data) || data.allowQty is bool) &&
+      (!('qtyLabel' in data) || (data.qtyLabel is string && data.qtyLabel.size() <= 120)) &&
+      (!('defaultQty' in data) || (data.defaultQty is number && data.defaultQty >= 1 && data.defaultQty <= 1000)) &&
+      (!('isBijliBill' in data) || data.isBijliBill is bool) &&
+      (!('isRationCardService' in data) || data.isRationCardService is bool) &&
+      (!('conditions' in data) || isValidConditionsList(data.conditions)) &&
+      (!('customFields' in data) || isValidCustomFieldsList(data.customFields)) &&
+      data.featured is bool &&
+      data.active is bool &&
+      data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidNotice(data) {
+      return data.keys().hasAll([
+        'title', 'body', 'dateLabel', 'priority', 'linkUrl', 'active',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'title', 'body', 'dateLabel', 'priority', 'linkUrl', 'active',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+      data.body is string && data.body.size() <= 500 &&
+      data.dateLabel is string && data.dateLabel.size() <= 40 &&
+      data.priority in ['normal', 'important', 'urgent'] &&
+      isValidUrlOrPath(data.linkUrl) &&
+      data.active is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidFaq(data) {
+      return data.keys().hasAll([
+        'question', 'answer', 'sortOrder', 'active', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'question', 'answer', 'sortOrder', 'active', 'createdAt', 'updatedAt'
+      ]) &&
+      data.question is string && data.question.size() >= 4 && data.question.size() <= 180 &&
+      data.answer is string && data.answer.size() >= 4 && data.answer.size() <= 600 &&
+      data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000 &&
+      data.active is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidTrackingStepItem(item) {
+      return item is map &&
+        item.keys().hasAll(['label', 'status']) &&
+        item.keys().hasOnly(['label', 'status']) &&
+        item.label is string && item.label.size() >= 1 && item.label.size() <= 180 &&
+        item.status in ['completed', 'pending', 'rejected'];
+    }
+
+    function isValidTrackingStepsList(steps) {
+      return steps is list &&
+        steps.size() <= 10 &&
+        (steps.size() < 1 || isValidTrackingStepItem(steps[0])) &&
+        (steps.size() < 2 || isValidTrackingStepItem(steps[1])) &&
+        (steps.size() < 3 || isValidTrackingStepItem(steps[2])) &&
+        (steps.size() < 4 || isValidTrackingStepItem(steps[3])) &&
+        (steps.size() < 5 || isValidTrackingStepItem(steps[4])) &&
+        (steps.size() < 6 || isValidTrackingStepItem(steps[5])) &&
+        (steps.size() < 7 || isValidTrackingStepItem(steps[6])) &&
+        (steps.size() < 8 || isValidTrackingStepItem(steps[7])) &&
+        (steps.size() < 9 || isValidTrackingStepItem(steps[8])) &&
+        (steps.size() < 10 || isValidTrackingStepItem(steps[9]));
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll([
+        'trackingCode', 'customerName', 'phone', 'serviceId', 'serviceName',
+        'preferredSlot', 'message', 'status', 'publicNote', 'adminNote',
+        'downloadUrl', 'downloadLabel', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'trackingCode', 'customerName', 'phone', 'serviceId', 'serviceName',
+        'preferredSlot', 'message', 'status', 'publicNote', 'adminNote',
+        'downloadUrl', 'downloadLabel', 'officialTrackUrl', 'showTrackUrlToCustomer',
+        'paymentMode', 'paymentUtr', 'paymentAmount', 'docFee',
+        'trackingSteps', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidTrackingCode(data.trackingCode) &&
+      data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 80 &&
+      data.phone is string && data.phone.size() == 10 && data.phone.matches('^[0-9]{10}$') &&
+      data.serviceId is string && data.serviceId.size() <= 128 &&
+      (data.serviceId == '' || data.serviceId.matches('^[a-zA-Z0-9_\\-]+$')) &&
+      data.serviceName is string && data.serviceName.size() >= 2 && data.serviceName.size() <= 100 &&
+      data.preferredSlot is string && data.preferredSlot.size() <= 60 &&
+      data.message is string && data.message.size() <= 500 &&
+      data.status in ['pending', 'in_progress', 'approved', 'ready', 'completed', 'cancelled'] &&
+      data.publicNote is string && data.publicNote.size() <= 50000 &&
+      data.adminNote is string && data.adminNote.size() <= 400 &&
+      isValidDownloadUrl(data.downloadUrl) &&
+      data.downloadLabel is string && data.downloadLabel.size() <= 80 &&
+      (!('officialTrackUrl' in data) || isValidDownloadUrl(data.officialTrackUrl)) &&
+      (!('showTrackUrlToCustomer' in data) || data.showTrackUrlToCustomer is bool) &&
+      (!('paymentMode' in data) || data.paymentMode in ['', 'cash', 'upi']) &&
+      (!('paymentUtr' in data) || (data.paymentUtr is string && data.paymentUtr.size() <= 60)) &&
+      (!('paymentAmount' in data) || (data.paymentAmount is number && data.paymentAmount >= 0 && data.paymentAmount <= 100000)) &&
+      (!('docFee' in data) || (data.docFee is number && data.docFee >= 0 && data.docFee <= 100000)) &&
+      (!('trackingSteps' in data) || isValidTrackingStepsList(data.trackingSteps)) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidTracking(data) {
+      return data.keys().hasAll([
+        'inquiryId', 'serviceName', 'status', 'publicNote',
+        'downloadUrl', 'downloadLabel', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'inquiryId', 'customerName', 'serviceName', 'status', 'publicNote',
+        'downloadUrl', 'downloadLabel', 'officialTrackUrl', 'showTrackUrlToCustomer',
+        'paymentMode', 'paymentUtr', 'paymentAmount', 'docFee',
+        'trackingSteps', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.inquiryId) &&
+      (!('customerName' in data) || (data.customerName is string && data.customerName.size() <= 80)) &&
+      data.serviceName is string && data.serviceName.size() >= 2 && data.serviceName.size() <= 100 &&
+      data.status in ['pending', 'in_progress', 'approved', 'ready', 'completed', 'cancelled'] &&
+      data.publicNote is string && data.publicNote.size() <= 50000 &&
+      isValidDownloadUrl(data.downloadUrl) &&
+      data.downloadLabel is string && data.downloadLabel.size() <= 80 &&
+      (!('officialTrackUrl' in data) || isValidDownloadUrl(data.officialTrackUrl)) &&
+      (!('showTrackUrlToCustomer' in data) || data.showTrackUrlToCustomer is bool) &&
+      (!('paymentMode' in data) || data.paymentMode in ['', 'cash', 'upi']) &&
+      (!('paymentUtr' in data) || (data.paymentUtr is string && data.paymentUtr.size() <= 60)) &&
+      (!('paymentAmount' in data) || (data.paymentAmount is number && data.paymentAmount >= 0 && data.paymentAmount <= 100000)) &&
+      (!('docFee' in data) || (data.docFee is number && data.docFee >= 0 && data.docFee <= 100000)) &&
+      (!('trackingSteps' in data) || isValidTrackingStepsList(data.trackingSteps)) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidPhoneIndex(data) {
+      return data.keys().hasAll(['trackingCodes', 'updatedAt']) &&
+        data.keys().hasOnly(['trackingCodes', 'updatedAt']) &&
+        data.trackingCodes is list &&
+        data.trackingCodes.size() <= 50 &&
+        (data.trackingCodes.size() == 0 || isValidTrackingCode(data.trackingCodes[0])) &&
+        (data.trackingCodes.size() == 0 || isValidTrackingCode(data.trackingCodes[data.trackingCodes.size() - 1])) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'displayName', 'addedAt']) &&
+        data.keys().hasOnly(['email', 'displayName', 'addedAt']) &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 120 &&
+        data.displayName is string && data.displayName.size() <= 80 &&
+        data.addedAt is timestamp;
+    }
+
+    function isValidTrackingFileManifest(data) {
+      return data.keys().hasAll(['fileIds', 'updatedAt']) &&
+        data.keys().hasOnly(['fileIds', 'updatedAt']) &&
+        data.fileIds is list &&
+        data.fileIds.size() <= 5 &&
+        (data.fileIds.size() == 0 || (data.fileIds[0] is string && data.fileIds[0].size() >= 1 && data.fileIds[0].size() <= 64)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTrackingFile(data) {
+      return data.keys().hasAll([
+        'label', 'fileName', 'mimeType', 'sizeBytes', 'uploadedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'label', 'fileName', 'mimeType', 'sizeBytes', 'dataUrl', 'downloadUrl', 'storagePath', 'uploadedAt'
+      ]) &&
+      data.label is string && data.label.size() >= 1 && data.label.size() <= 80 &&
+      data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 120 &&
+      data.mimeType in ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'] &&
+      data.sizeBytes is number && data.sizeBytes >= 1 && data.sizeBytes <= 73400320 &&
+      (
+        (
+          'dataUrl' in data &&
+          !('downloadUrl' in data) &&
+          !('storagePath' in data) &&
+          data.sizeBytes <= 700000 &&
+          data.dataUrl is string && data.dataUrl.size() >= 10 && data.dataUrl.size() <= 960000 &&
+          data.dataUrl.matches('^data:(application/pdf|image/jpeg|image/png|image/webp);base64,.+$')
+        ) ||
+        (
+          'downloadUrl' in data &&
+          'storagePath' in data &&
+          !('dataUrl' in data) &&
+          data.mimeType == 'application/pdf' &&
+          data.downloadUrl is string && data.downloadUrl.size() >= 10 && data.downloadUrl.size() <= 1000 &&
+          data.downloadUrl.matches('^https://.+$') &&
+          data.storagePath is string && data.storagePath.size() >= 5 && data.storagePath.size() <= 260 &&
+          data.storagePath.matches('^trackingFiles/[A-Za-z0-9_\\-]+/[A-Za-z0-9_\\-.]+$')
+        )
+      ) &&
+      data.uploadedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    // 1. Public Center Settings (Single doc: settings/site)
+    match /settings/{docId} {
+      allow get: if docId == 'site';
+      allow list: if false;
+      allow create: if isValidSettings(incoming()) && isAdmin() && docId == 'site' && incoming().updatedAt == request.time;
+      allow update: if isValidSettings(incoming()) && isAdmin() && docId == 'site' && incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'shopName', 'regionalLabel', 'proprietorName', 'heroHeadline',
+          'heroDescription', 'heroCtaText', 'heroImageUrl', 'aboutText',
+          'centerStatus', 'statusNote', 'phone', 'whatsapp', 'email',
+          'address', 'cityDistrict', 'mapUrl', 'weekdayHours', 'sundayHours',
+          'footerDisclaimer', 'requireTrackingOtp', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // 2. Public Service Catalog
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+      allow create: if isValidId(serviceId) && isValidService(incoming()) && isAdmin() &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidService(incoming()) && isValidId(serviceId) && isAdmin() &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'subtitle', 'category', 'pdfCategory', 'description', 'fee', 'feeNote',
+          'processingTime', 'documents', 'docSpecs', 'allowUpload', 'allowQty', 'qtyLabel',
+          'defaultQty', 'isBijliBill', 'isRationCardService', 'conditions', 'customFields',
+          'featured', 'active', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isValidId(serviceId) && isAdmin();
+    }
+
+    // 3. Public Notices & Announcements
+    match /notices/{noticeId} {
+      allow get: if isValidId(noticeId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+      allow create: if isValidId(noticeId) && isValidNotice(incoming()) && isAdmin() &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidNotice(incoming()) && isValidId(noticeId) && isAdmin() &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'body', 'dateLabel', 'priority', 'linkUrl', 'active', 'updatedAt'
+        ]);
+      allow delete: if isValidId(noticeId) && isAdmin();
+    }
+
+    // 4. Public FAQs
+    match /faqs/{faqId} {
+      allow get: if isValidId(faqId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+      allow create: if isValidId(faqId) && isValidFaq(incoming()) && isAdmin() &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidFaq(incoming()) && isValidId(faqId) && isAdmin() &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'question', 'answer', 'sortOrder', 'active', 'updatedAt'
+        ]);
+      allow delete: if isValidId(faqId) && isAdmin();
+    }
+
+    // 5. Private Customer Inquiries (PII — strictly Admin read/update/delete)
+    match /inquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(inquiryId) &&
+        isValidInquiry(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/tracking/$(incoming().trackingCode)) &&
+        getAfter(/databases/$(database)/documents/tracking/$(incoming().trackingCode)).data.inquiryId == inquiryId &&
+        (
+          (
+            incoming().status == 'pending' &&
+            incoming().publicNote == '' &&
+            incoming().adminNote == '' &&
+            incoming().downloadUrl == '' &&
+            incoming().downloadLabel == '' &&
+            (!('officialTrackUrl' in incoming()) || incoming().officialTrackUrl == '') &&
+            (!('showTrackUrlToCustomer' in incoming()) || incoming().showTrackUrlToCustomer == false) &&
+            (!('paymentMode' in incoming()) || incoming().paymentMode == '') &&
+            (!('paymentUtr' in incoming()) || incoming().paymentUtr == '') &&
+            (!('paymentAmount' in incoming()) || incoming().paymentAmount == 0) &&
+            (!('docFee' in incoming()) || incoming().docFee == 0) &&
+            !('trackingSteps' in incoming())
+          ) ||
+          isAdmin()
+        );
+      allow update: if isValidInquiry(incoming()) &&
+        isValidId(inquiryId) &&
+        isAdmin() &&
+        incoming().trackingCode == existing().trackingCode &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'serviceId', 'serviceName', 'status', 'publicNote', 'adminNote',
+          'preferredSlot', 'downloadUrl', 'downloadLabel', 'officialTrackUrl',
+          'showTrackUrlToCustomer', 'paymentMode', 'paymentUtr', 'paymentAmount',
+          'docFee', 'trackingSteps', 'updatedAt'
+        ]);
+      allow delete: if isValidId(inquiryId) && isAdmin();
+    }
+
+    // 6. Public Non-PII Status Tracking Mirror (Exact GET only, NO public list)
+    match /tracking/{trackingCode} {
+      allow get: if isValidTrackingCode(trackingCode);
+      allow list: if isAdmin();
+      allow create: if isValidTrackingCode(trackingCode) &&
+        isValidTracking(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            incoming().status == 'pending' &&
+            incoming().publicNote == '' &&
+            incoming().downloadUrl == '' &&
+            incoming().downloadLabel == '' &&
+            (!('officialTrackUrl' in incoming()) || incoming().officialTrackUrl == '') &&
+            (!('showTrackUrlToCustomer' in incoming()) || incoming().showTrackUrlToCustomer == false) &&
+            (!('paymentMode' in incoming()) || incoming().paymentMode == '') &&
+            (!('paymentUtr' in incoming()) || incoming().paymentUtr == '') &&
+            (!('paymentAmount' in incoming()) || incoming().paymentAmount == 0) &&
+            (!('docFee' in incoming()) || incoming().docFee == 0) &&
+            !('trackingSteps' in incoming()) &&
+            existsAfter(/databases/$(database)/documents/inquiries/$(incoming().inquiryId)) &&
+            getAfter(/databases/$(database)/documents/inquiries/$(incoming().inquiryId)).data.trackingCode == trackingCode &&
+            getAfter(/databases/$(database)/documents/inquiries/$(incoming().inquiryId)).data.serviceName == incoming().serviceName &&
+            (!('customerName' in incoming()) || getAfter(/databases/$(database)/documents/inquiries/$(incoming().inquiryId)).data.customerName == incoming().customerName)
+          ) ||
+          isAdmin()
+        );
+      allow update: if isValidTracking(incoming()) &&
+        isValidTrackingCode(trackingCode) &&
+        isAdmin() &&
+        incoming().inquiryId == existing().inquiryId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'customerName', 'serviceName', 'status', 'publicNote', 'downloadUrl', 'downloadLabel',
+          'officialTrackUrl', 'showTrackUrlToCustomer', 'paymentMode', 'paymentUtr',
+          'paymentAmount', 'docFee', 'trackingSteps', 'updatedAt'
+        ]);
+      allow delete: if isValidTrackingCode(trackingCode) && isAdmin();
+    }
+
+    // 6b. Public Exact-Key Mobile Number Tracking Index (Exact GET by 10-digit phone, NO public list)
+    match /trackingByPhone/{phone} {
+      allow get: if isValidPhone(phone);
+      allow list: if isAdmin();
+      allow create: if isValidPhone(phone) &&
+        isValidPhoneIndex(incoming()) &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            incoming().trackingCodes.size() == 1 &&
+            existsAfter(/databases/$(database)/documents/tracking/$(incoming().trackingCodes[0]))
+          )
+        );
+      allow update: if isValidPhoneIndex(incoming()) &&
+        isValidPhone(phone) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['trackingCodes', 'updatedAt']) &&
+        (
+          isAdmin() ||
+          (
+            incoming().trackingCodes.size() == existing().trackingCodes.size() + 1 &&
+            incoming().trackingCodes.hasAll(existing().trackingCodes) &&
+            existsAfter(/databases/$(database)/documents/tracking/$(incoming().trackingCodes[incoming().trackingCodes.size() - 1]))
+          )
+        );
+      allow delete: if isValidPhone(phone) && isAdmin();
+    }
+
+    // 7. Tracking Uploaded Certificates & Slips (Exact GET by trackingCode + fileId; NO public list)
+    match /trackingFiles/{trackingCode} {
+      allow get: if isValidTrackingCode(trackingCode);
+      allow list: if isAdmin();
+      allow create, update: if isValidTrackingCode(trackingCode) &&
+        isValidTrackingFileManifest(incoming()) &&
+        isAdmin() &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidTrackingCode(trackingCode) && isAdmin();
+
+      match /files/{fileId} {
+        allow get: if isValidTrackingCode(trackingCode) && isValidId(fileId);
+        allow list: if isAdmin();
+        allow create, update: if isValidTrackingCode(trackingCode) &&
+          isValidId(fileId) &&
+          isValidTrackingFile(incoming()) &&
+          isAdmin() &&
+          incoming().uploadedAt == request.time;
+        allow delete: if isValidTrackingCode(trackingCode) && isValidId(fileId) && isAdmin();
+      }
+    }
+
+    // 8. Admin Allowlist (Primary admin manages additional admin UIDs)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isAdmin() || (isSignedIn() && request.auth.uid == adminId));
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId) && isValidAdminUser(incoming()) && isPrimaryAdmin() && incoming().addedAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(adminId) && isPrimaryAdmin();
+    }
+  }
+}

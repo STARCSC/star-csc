@@ -1,0 +1,6 @@
+{
+  "name": "Star Jan Seva Kendra",
+  "description": "Digital citizen service center website with full admin control panel for services, rates, notices, shop settings, and customer request tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

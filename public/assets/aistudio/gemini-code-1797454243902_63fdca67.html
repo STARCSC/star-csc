@@ -1,0 +1,1533 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SÜPÏ TOOLS STORE — CSC, VLE & Smart File Studio</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans Devanagari', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Google Fonts & FontAwesome -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Devanagari:wght@500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+
+  <!-- Client-Side Libraries -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+
+  <style>
+    body { font-family: 'Inter', 'Noto Sans Devanagari', sans-serif; }
+    .tool-card { transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
+    .tool-card:hover { transform: translateY(-2px); }
+    .checkerboard {
+      background-color: #f8fafc;
+      background-image: linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+        linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+
+    /* Premium Farmer PVC Card Styling (CR80 Width 540px, Auto-expands if many land rows) */
+    .pvc-card {
+      width: 540px;
+      min-height: 340px;
+      border-radius: 16px;
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, #ffffff 0%, #f4faf5 55%, #e8f5ea 100%);
+      box-shadow: 0 12px 30px -6px rgba(15, 23, 42, 0.18);
+      border: 1px solid #cbd5e1;
+      user-select: none;
+    }
+    .guilloche-bg {
+      background-image: radial-gradient(circle at 80% 50%, rgba(22, 101, 52, 0.05) 0%, transparent 60%),
+        repeating-linear-gradient(45deg, rgba(21, 128, 61, 0.03) 0px, rgba(21, 128, 61, 0.03) 2px, transparent 2px, transparent 8px);
+    }
+    .drop-active {
+      border-color: #059669 !important;
+      background-color: rgba(16, 185, 129, 0.12) !important;
+    }
+    @media print {
+      body * { visibility: hidden; }
+      #farmerPrintArea, #farmerPrintArea * { visibility: visible; }
+      #farmerPrintArea { position: fixed; left: 0; top: 0; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 16px; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
+
+  <!-- Top Navbar -->
+  <header class="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 cursor-pointer" onclick="goHome()">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600 via-teal-600 to-indigo-600 text-white flex items-center justify-center shadow-md">
+          <i class="fa-solid fa-store text-lg"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-black text-lg tracking-tight">SÜPÏ TOOLS STORE</span>
+            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">CSC & VLE Pro</span>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">AgriStack Farmer Card Auto-Maker • ID Print • Exact KB Tools</p>
+        </div>
+      </div>
+
+      <!-- Search Bar -->
+      <div class="flex-1 max-w-md relative">
+        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+        <input id="globalSearch" type="text" placeholder="Search tools (e.g., Farmer Card, ID Print, KB Compress, PDF)..."
+          oninput="filterTools()"
+          class="w-full pl-9 pr-4 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-900 outline-none transition" />
+      </div>
+
+      <!-- Right Controls -->
+      <div class="flex items-center gap-2">
+        <button onclick="goHome()" id="homeBtn" class="hidden px-3 py-2 text-xs font-bold rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400 hover:bg-emerald-100 transition">
+          <i class="fa-solid fa-grid-2 mr-1.5"></i>All Tools
+        </button>
+        <button onclick="toggleTheme()" title="Toggle Dark/Light Mode"
+          class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 transition">
+          <i id="themeIcon" class="fa-solid fa-moon"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+
+    <!-- HOME DASHBOARD VIEW -->
+    <div id="dashboardView">
+      <div class="rounded-2xl bg-gradient-to-r from-emerald-700 via-teal-700 to-indigo-700 p-6 sm:p-7 text-white mb-6 shadow-lg relative overflow-hidden">
+        <div class="max-w-2xl relative z-10">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-xs font-semibold mb-3">
+            <i class="fa-solid fa-id-card-clip"></i> AgriStack Farmer Registry PDF → Auto-Fetch & PVC Card Studio
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-black tracking-tight mb-2">
+            SÜPÏ TOOLS STORE — Complete CSC & Digital Seva Suite
+          </h1>
+          <p class="text-emerald-50 text-sm leading-relaxed">
+            Drag & drop or choose Farmer Registry PDF, click <strong>Fetch Details</strong> to extract Name, Photo & all Land Plots, edit if needed, and click <strong>Generate Farmer Card</strong>.
+          </p>
+        </div>
+        <i class="fa-solid fa-tractor text-white/10 text-[150px] absolute -right-4 -bottom-6 pointer-events-none"></i>
+      </div>
+
+      <!-- Category Tabs -->
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <div class="flex flex-wrap gap-2">
+          <button onclick="setCategory('all')" data-cat="all" class="cat-btn active px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm">All Tools (18)</button>
+          <button onclick="setCategory('csc')" data-cat="csc" class="cat-btn px-4 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:border-emerald-400">CSC & ID Cards (6)</button>
+          <button onclick="setCategory('image')" data-cat="image" class="cat-btn px-4 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:border-emerald-400">Photo & KB Resizers (5)</button>
+          <button onclick="setCategory('pdf')" data-cat="pdf" class="cat-btn px-4 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:border-emerald-400">PDF & Office Studio (7)</button>
+        </div>
+      </div>
+
+      <!-- Tools Grid -->
+      <div id="toolsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+    </div>
+
+    <!-- ACTIVE TOOL VIEW -->
+    <div id="toolWorkspace" class="hidden">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-5 pb-4 border-b border-slate-200 dark:border-slate-800">
+        <div class="flex items-center gap-3">
+          <button onclick="goHome()" class="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-500 flex items-center justify-center text-slate-600 dark:text-slate-300 transition">
+            <i class="fa-solid fa-arrow-left"></i>
+          </button>
+          <div id="activeToolHeader"></div>
+        </div>
+      </div>
+      <div id="toolContent"></div>
+    </div>
+  </main>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden">
+    <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-3 text-sm font-medium">
+      <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400"></i>
+      <span id="toastMsg">Done!</span>
+    </div>
+  </div>
+
+<script>
+  // Safe PDF.js Loader that works BOTH on http(s) AND local file:// double-click!
+  async function openPdfDocumentSafe(arrayBuffer) {
+    if (!window.pdfjsLib) {
+      throw new Error('PDF library still loading. Please check internet once or wait 2 seconds.');
+    }
+    try {
+      if (window.location.protocol === 'file:') {
+        // Local file:// protocol blocks cross-origin Web Workers in Chrome/Edge — disableWorker fixes it 100%!
+        return await pdfjsLib.getDocument({ data: arrayBuffer, disableWorker: true }).promise;
+      }
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      return await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    } catch (e) {
+      // Universal fallback if worker fails for any reason
+      return await pdfjsLib.getDocument({ data: arrayBuffer, disableWorker: true }).promise;
+    }
+  }
+
+  // ==================== TOOLS REGISTRY ====================
+  const TOOLS = [
+    { id: 'farmer-card', name: 'Farmer Card Auto-Maker (PDF → PVC)', cat: 'csc', badge: 'Fetch + Generate', icon: 'fa-tractor', color: 'emerald', desc: 'Drag & drop Farmer PDF, click Fetch Details, edit if needed, and Generate Front/Back PVC Card.' },
+    { id: 'smart-id-print', name: 'Smart ID Card Crop & Print (A4/4x6)', cat: 'csc', badge: 'ID / PAN / Ayushman', icon: 'fa-id-card', color: 'indigo', desc: 'Crop front & back of any ID card and place exact CR80 size on 4x6 or A4 sheet.' },
+    { id: 'passport-photo', name: 'Passport Photo Sheet Maker', cat: 'csc', badge: '4x6 & A4 Grid', icon: 'fa-user-tie', color: 'blue', desc: 'Generate 8, 12, or 30 passport photos with clean cut borders for instant printing.' },
+    { id: 'pan-resizer', name: 'NSDL & UTI PAN Photo/Sign Resizer', cat: 'image', badge: 'Exact DPI & KB', icon: 'fa-address-card', color: 'amber', desc: 'Auto-resize photo (213x213 / 300 DPI) and signature within strict NSDL/UTI KB limits.' },
+    { id: 'exam-resizer', name: 'Sarkari Exam Photo + Name/Date', cat: 'image', badge: 'SSC / UPSC / UP', icon: 'fa-graduation-cap', color: 'violet', desc: 'Add candidate Name & Date of Photo strip at bottom and compress to 20–50 KB.' },
+    { id: 'stamp-maker', name: 'Digital Stamp & Seal Maker', cat: 'csc', badge: 'Transparent PNG', icon: 'fa-stamp', color: 'cyan', desc: 'Create round or rectangular CSC / Office rubber stamps with transparent background.' },
+    { id: 'whatsapp-doc', name: 'WhatsApp Document Print Enhancer', cat: 'csc', badge: 'Whitener + Sharp', icon: 'fa-wand-magic-sparkles', color: 'teal', desc: 'Clean dark shadows from mobile-clicked documents and convert to crisp white A4 PDF.' },
+    { id: 'upi-qr', name: 'CSC UPI Payment & QR Studio', cat: 'csc', badge: 'HD PNG', icon: 'fa-qrcode', color: 'slate', desc: 'Generate custom UPI QR codes or website/text QR codes in high resolution.' },
+    { id: 'img-compress', name: 'Image Compressor (Min–Max KB)', cat: 'image', badge: 'KB Range Lock', icon: 'fa-compress', color: 'indigo', desc: 'Set exact Min KB – Max KB before compressing with anti-pixelation sharpness lock.' },
+    { id: 'img-convert', name: 'Image Format Converter', cat: 'image', badge: 'PNG / JPG / WebP', icon: 'fa-arrows-rotate', color: 'purple', desc: 'Convert between PNG, JPG, and WebP with exact target KB range lock.' },
+    { id: 'img-crop', name: 'Crop, Resize & Rotate Studio', cat: 'image', badge: 'Exact Pixels', icon: 'fa-crop-simple', color: 'pink', desc: 'Resize exact pixel dimensions or rotate images with high-quality bicubic smoothing.' },
+    { id: 'pdf-compress', name: 'PDF Compressor (Min–Max KB)', cat: 'pdf', badge: 'KB Range Lock', icon: 'fa-file-zipper', color: 'rose', desc: 'Compress multi-page PDFs into your exact target KB range without blurry text.' },
+    { id: 'jpg-to-pdf', name: 'JPG / PNG to PDF', cat: 'pdf', badge: 'KB Range Lock', icon: 'fa-file-pdf', color: 'orange', desc: 'Combine multiple images into a single A4 or Fit-to-Image PDF within target KB.' },
+    { id: 'pdf-to-jpg', name: 'PDF to JPG / PNG (ZIP)', cat: 'pdf', badge: '300 DPI HD', icon: 'fa-images', color: 'emerald', desc: 'Convert PDF pages to ultra-sharp JPG images and download individually or as ZIP.' },
+    { id: 'word-to-pdf', name: 'Word (.docx) to PDF', cat: 'pdf', badge: 'Clean A4', icon: 'fa-file-word', color: 'blue', desc: 'Convert Word files into clean A4 PDFs preserving tables and formatting.' },
+    { id: 'pdf-to-word', name: 'PDF to Word (.doc)', cat: 'pdf', badge: 'Editable Doc', icon: 'fa-file-lines', color: 'sky', desc: 'Extract text from PDF, edit live in browser, and download as Word (.doc).' },
+    { id: 'pdf-merge', name: 'Merge Multiple PDFs', cat: 'pdf', badge: 'Lossless', icon: 'fa-object-group', color: 'fuchsia', desc: 'Join multiple PDF files into one document without losing quality.' },
+    { id: 'pdf-split', name: 'Split / Extract PDF Pages', cat: 'pdf', badge: 'Page Range', icon: 'fa-scissors', color: 'amber', desc: 'Extract specific page ranges (e.g., 1-2, 4) or split every page into a ZIP.' }
+  ];
+
+  let currentCategory = 'all';
+
+  function showToast(msg, type = 'success') {
+    const t = document.getElementById('toast');
+    document.getElementById('toastMsg').textContent = msg;
+    document.getElementById('toastIcon').className = type === 'error'
+      ? 'fa-solid fa-circle-exclamation text-rose-400'
+      : 'fa-solid fa-circle-check text-emerald-400';
+    t.classList.remove('hidden');
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => t.classList.add('hidden'), 3500);
+  }
+
+  function formatBytes(bytes) {
+    if (!bytes && bytes !== 0) return '0 KB';
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+  }
+
+  function triggerDownload(blobOrUrl, filename) {
+    const url = typeof blobOrUrl === 'string' ? blobOrUrl : URL.createObjectURL(blobOrUrl);
+    const a = document.createElement('a');
+    a.style.display = 'none';
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      document.body.removeChild(a);
+      if (typeof blobOrUrl !== 'string') URL.revokeObjectURL(url);
+    }, 1500);
+    showToast(`Downloaded: ${filename}`);
+  }
+
+  function toggleTheme() {
+    const isDark = document.documentElement.classList.toggle('dark');
+    document.getElementById('themeIcon').className = isDark ? 'fa-solid fa-sun text-amber-400' : 'fa-solid fa-moon';
+  }
+
+  function setCategory(cat) {
+    currentCategory = cat;
+    document.querySelectorAll('.cat-btn').forEach(btn => {
+      const active = btn.dataset.cat === cat;
+      btn.className = active
+        ? 'cat-btn active px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm'
+        : 'cat-btn px-4 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:border-emerald-400';
+    });
+    filterTools();
+  }
+
+  function filterTools() {
+    const q = document.getElementById('globalSearch').value.trim().toLowerCase();
+    const grid = document.getElementById('toolsGrid');
+    const filtered = TOOLS.filter(t => {
+      const catOk = currentCategory === 'all' || t.cat === currentCategory;
+      const qOk = !q || t.name.toLowerCase().includes(q) || t.desc.toLowerCase().includes(q) || t.badge.toLowerCase().includes(q);
+      return catOk && qOk;
+    });
+
+    grid.innerHTML = filtered.map(t => `
+      <div onclick="openTool('${t.id}')" class="tool-card cursor-pointer bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/90 dark:border-slate-800 hover:border-emerald-500 shadow-sm hover:shadow-md flex flex-col justify-between">
+        <div>
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <div class="w-11 h-11 rounded-xl bg-${t.color}-50 dark:bg-${t.color}-950/60 text-${t.color}-600 dark:text-${t.color}-400 flex items-center justify-center text-lg">
+              <i class="fa-solid ${t.icon}"></i>
+            </div>
+            <span class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${t.badge}</span>
+          </div>
+          <h3 class="font-bold text-base mb-1.5 text-slate-900 dark:text-white">${t.name}</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">${t.desc}</p>
+        </div>
+        <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-bold text-emerald-600 dark:text-emerald-400">
+          <span>Open Tool</span>
+          <i class="fa-solid fa-arrow-right text-[11px]"></i>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function goHome() {
+    document.getElementById('dashboardView').classList.remove('hidden');
+    document.getElementById('toolWorkspace').classList.add('hidden');
+    document.getElementById('homeBtn').classList.add('hidden');
+  }
+
+  function openTool(id) {
+    const tool = TOOLS.find(t => t.id === id);
+    if (!tool) return;
+    document.getElementById('dashboardView').classList.add('hidden');
+    document.getElementById('toolWorkspace').classList.remove('hidden');
+    document.getElementById('homeBtn').classList.remove('hidden');
+
+    document.getElementById('activeToolHeader').innerHTML = `
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-lg">
+          <i class="fa-solid ${tool.icon}"></i>
+        </div>
+        <div>
+          <h2 class="font-extrabold text-lg leading-tight">${tool.name}</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">${tool.desc}</p>
+        </div>
+      </div>
+    `;
+
+    const container = document.getElementById('toolContent');
+    const map = {
+      'farmer-card': renderFarmerCardStudio,
+      'smart-id-print': renderSmartIdPrint,
+      'passport-photo': renderPassportMaker,
+      'pan-resizer': renderPanResizer,
+      'exam-resizer': renderExamResizer,
+      'stamp-maker': renderStampMaker,
+      'whatsapp-doc': renderWhatsappEnhancer,
+      'upi-qr': renderQrTool,
+      'img-compress': renderImageCompressor,
+      'img-convert': renderImageConverter,
+      'img-crop': renderImageCropTool,
+      'pdf-compress': renderPdfCompressor,
+      'jpg-to-pdf': renderJpgToPdf,
+      'pdf-to-jpg': renderPdfToJpg,
+      'word-to-pdf': renderWordToPdf,
+      'pdf-to-word': renderPdfToWord,
+      'pdf-merge': renderPdfMerge,
+      'pdf-split': renderPdfSplit
+    };
+    map[id](container);
+  }
+
+  // ============================================================================
+  // 1. AGRISTACK FARMER CARD STUDIO (OFFLINE SAFE + DRAG/DROP + FETCH + GENERATE)
+  // ============================================================================
+  const DEMO_FARMER_DATA = {
+    nameEn: 'Ramesh Kumar Sharma',
+    nameHi: 'रमेश कुमार शर्मा',
+    fatherEn: 'Mahesh Chand Sharma',
+    fatherHi: 'महेश चंद शर्मा',
+    dob: '01/01/1980',
+    mobile: '9876543210',
+    refNo: 'DEMO-REF-2026',
+    farmerId: '10002000300',
+    address: 'Village Demo Rampur, Post-Model Town, Tehsil-Sadar, Dist-Sample, UP - 200001',
+    issueDate: '12/2026',
+    photoDataUrl: 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="140" height="170" viewBox="0 0 140 170"><rect width="140" height="170" fill="#e2e8f0"/><circle cx="70" cy="60" r="28" fill="#64748b"/><path d="M24 152 C24 112, 116 112, 116 152 Z" fill="#64748b"/><rect x="18" y="144" width="104" height="20" rx="4" fill="#065f46"/><text x="70" y="157" font-family="sans-serif" font-size="10" font-weight="bold" fill="#ffffff" text-anchor="middle">DEMO PHOTO</text></svg>`),
+    lands: [
+      { district: 'DEMO DIST', subDistrict: 'SADAR', village: 'Demo Village A', surveyNo: '101', area: '0.1250' },
+      { district: 'DEMO DIST', subDistrict: 'SADAR', village: 'Demo Village B', surveyNo: '204', area: '0.2500' }
+    ]
+  };
+
+  let cardPreviewState = JSON.parse(JSON.stringify(DEMO_FARMER_DATA));
+  let editorBufferState = JSON.parse(JSON.stringify(DEMO_FARMER_DATA));
+  let selectedFarmerPdfFile = null;
+
+  function renderFarmerCardStudio(el) {
+    cardPreviewState = JSON.parse(JSON.stringify(DEMO_FARMER_DATA));
+    editorBufferState = JSON.parse(JSON.stringify(DEMO_FARMER_DATA));
+    selectedFarmerPdfFile = null;
+
+    el.innerHTML = `
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+        <!-- LEFT PANEL -->
+        <div class="xl:col-span-5 space-y-4">
+
+          <!-- STEP 1: Unified Drag & Drop + Choose PDF Box + Fetch Details Button -->
+          <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3.5 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                Step 1: Upload Farmer Registry PDF
+              </span>
+              <span id="fc_fileBadge" class="hidden text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"></span>
+            </div>
+
+            <!-- Unified Drag & Drop + Choose Button Box -->
+            <div id="fc_dropZone"
+              ondragover="event.preventDefault(); this.classList.add('drop-active');"
+              ondragleave="this.classList.remove('drop-active');"
+              ondrop="handleFarmerPdfDrop(event)"
+              class="border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-5 text-center transition-all bg-slate-50/70 dark:bg-slate-800/40">
+              <div class="w-11 h-11 mx-auto rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-600 flex items-center justify-center text-xl mb-2">
+                <i class="fa-solid fa-cloud-arrow-up"></i>
+              </div>
+              <p class="text-xs font-bold text-slate-700 dark:text-slate-200" id="fc_dropLabel">
+                Drag & Drop Farmer Registration PDF here
+              </p>
+              <p class="text-[11px] text-slate-400 my-1.5">— OR —</p>
+              <label class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-700 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer shadow-sm transition">
+                <i class="fa-solid fa-folder-open"></i>
+                <span>Choose PDF File</span>
+                <input type="file" id="fc_pdfInput" accept=".pdf,application/pdf" class="hidden" onchange="onFarmerPdfChosen(this.files[0])" />
+              </label>
+            </div>
+
+            <!-- Fetch Details Button -->
+            <button type="button" id="fc_fetchBtn" onclick="fetchDetailsFromSelectedPdf()"
+              class="hidden w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-sm shadow-md transition flex items-center justify-center gap-2 cursor-pointer">
+              <i class="fa-solid fa-wand-magic-sparkles"></i>
+              <span>Fetch Details from PDF</span>
+            </button>
+
+            <div id="fc_fetchStatus" class="hidden text-xs font-bold text-center text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 py-2 px-3 rounded-xl border border-emerald-200 dark:border-emerald-800"></div>
+          </div>
+
+          <!-- STEP 2: Edit Fetched Details & Land Rows -->
+          <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3 shadow-sm">
+            <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+              <h3 class="font-extrabold text-xs uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                <i class="fa-solid fa-pen-to-square text-emerald-600"></i> Step 2: Review / Edit Details & Photo
+              </h3>
+              <label class="px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 text-xs font-bold cursor-pointer hover:bg-indigo-100">
+                <i class="fa-solid fa-camera mr-1"></i> Upload Photo
+                <input type="file" accept="image/*" class="hidden" onchange="updateEditorPhoto(this.files[0])" />
+              </label>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+              <div>
+                <label class="font-bold text-slate-500 block mb-1">Name (English)</label>
+                <input id="ed_nameEn" value="${editorBufferState.nameEn}" oninput="readEditorFields()" class="w-full px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold" />
+              </div>
+              <div>
+                <label class="font-bold text-slate-500 block mb-1">नाम (हिन्दी)</label>
+                <input id="ed_nameHi" value="${editorBufferState.nameHi}" oninput="readEditorFields()" class="w-full px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold" />
+              </div>
+              <div>
+                <label class="font-bold text-slate-500 block mb-1">Father Name (English)</label>
+                <input id="ed_fatherEn" value="${editorBufferState.fatherEn}" oninput="readEditorFields()" class="w-full px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold" />
+              </div>
+              <div>
+                <label class="font-bold text-slate-500 block mb-1">पिता का नाम (हिन्दी)</label>
+                <input id="ed_fatherHi" value="${editorBufferState.fatherHi}" oninput="readEditorFields()" class="w-full px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold" />
+              </div>
+              <div>
+                <label class="font-bold text-slate-500 block mb-1">Date of Birth</label>
+                <input id="ed_dob" value="${editorBufferState.dob}" oninput="readEditorFields()" class="w-full px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono" />
+              </div>
+              <div>
+                <label class="font-bold text-slate-500 block mb-1">Mobile Number</label>
+                <input id="ed_mobile" value="${editorBufferState.mobile}" oninput="readEditorFields()" class="w-full px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono" />
+              </div>
+              <div>
+                <label class="font-bold text-slate-500 block mb-1">Farmer ID</label>
+                <input id="ed_farmerId" value="${editorBufferState.farmerId}" oninput="readEditorFields()" class="w-full px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono font-bold text-emerald-700" />
+              </div>
+              <div>
+                <label class="font-bold text-slate-500 block mb-1">Ref / Enrollment ID</label>
+                <input id="ed_refNo" value="${editorBufferState.refNo}" oninput="readEditorFields()" class="w-full px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono" />
+              </div>
+              <div class="col-span-2">
+                <label class="font-bold text-slate-500 block mb-1">Full Residential Address</label>
+                <input id="ed_address" value="${editorBufferState.address}" oninput="readEditorFields()" class="w-full px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+              </div>
+            </div>
+
+            <!-- Land Rows Editor -->
+            <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-extrabold text-slate-700 dark:text-slate-300">
+                  Land Holding Plots (<span id="ed_landCount">${editorBufferState.lands.length}</span>)
+                </span>
+                <button type="button" onclick="addEditorLandRow()" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-emerald-600 hover:text-white transition">
+                  + Add Plot
+                </button>
+              </div>
+              <div id="ed_landEditorList" class="space-y-1.5 max-h-44 overflow-y-auto pr-1"></div>
+            </div>
+
+            <!-- STEP 3: GENERATE FARMER CARD BUTTON -->
+            <div class="pt-3 border-t border-slate-100 dark:border-slate-800">
+              <button type="button" onclick="generateFarmerCardNow()"
+                class="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black text-sm shadow-lg shadow-emerald-600/20 transition flex items-center justify-center gap-2 cursor-pointer">
+                <i class="fa-solid fa-id-card"></i>
+                <span>Generate Farmer Card</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT PANEL: LIVE PVC CARD PREVIEW -->
+        <div class="xl:col-span-7 space-y-4">
+          <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h3 class="font-extrabold text-sm">Farmer PVC Card Preview</h3>
+                  <span id="cardModeTag" class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Demo Preview</span>
+                </div>
+                <p class="text-[11px] text-slate-500">Clean Front & Dynamic Back Land Table • 300 DPI Print Ready</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="downloadFarmerCards('png')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow">
+                  <i class="fa-solid fa-image mr-1"></i> Download HD PNG
+                </button>
+                <button onclick="downloadFarmerCards('pdf')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow">
+                  <i class="fa-solid fa-file-pdf mr-1"></i> Download Print PDF
+                </button>
+                <button onclick="window.print()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">
+                  <i class="fa-solid fa-print mr-1"></i> Print
+                </button>
+              </div>
+            </div>
+
+            <!-- Scrollable Card Canvas Container -->
+            <div id="farmerPrintArea" class="flex flex-col items-center gap-6 py-2 overflow-x-auto">
+              <!-- FRONT SIDE CARD -->
+              <div>
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 text-center">Front Side (CR80 PVC Size)</div>
+                <div id="pvcFrontCard" class="pvc-card guilloche-bg text-slate-900 flex flex-col justify-between">
+                  <div class="flex items-stretch justify-between">
+                    <div class="px-5 pt-3.5 pb-2 flex items-center gap-2.5">
+                      <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-emerald-600 to-amber-500 flex items-center justify-center text-white shadow-sm">
+                        <i class="fa-solid fa-wheat-awn text-lg"></i>
+                      </div>
+                      <div>
+                        <div class="text-xl font-black tracking-tight leading-none">
+                          <span class="text-emerald-800">Agri</span> <span class="text-amber-600">Card</span>
+                        </div>
+                        <div class="text-[9px] font-bold text-emerald-700 tracking-wider uppercase mt-0.5">Digital Farmer Identity</div>
+                      </div>
+                    </div>
+
+                    <div class="bg-gradient-to-r from-emerald-900 via-emerald-800 to-emerald-900 text-white px-6 py-2.5 rounded-bl-3xl border-b-2 border-amber-400 text-center shadow-sm">
+                      <div class="text-base font-extrabold text-amber-300 leading-tight">किसान पहचान पत्र</div>
+                      <div class="text-[10px] font-extrabold tracking-widest uppercase text-white">MY FARMER CARD</div>
+                      <div class="text-[8px] text-emerald-200 mt-0.5">कृषि एवं ग्रामीण समृद्धि | Agriculture & Rural Prosperity</div>
+                    </div>
+                  </div>
+
+                  <div class="px-5 py-1 flex items-center gap-4 flex-1">
+                    <!-- Elevated Photo Frame (No Chip) -->
+                    <div class="relative flex-shrink-0 -mt-3">
+                      <div class="w-[106px] h-[132px] rounded-xl p-1 bg-white border-2 border-emerald-700 shadow-md overflow-hidden">
+                        <img id="card_photoImg" src="${cardPreviewState.photoDataUrl}" class="w-full h-full object-cover object-top rounded-lg" />
+                      </div>
+                      <div class="absolute -bottom-2.5 -right-2 bg-gradient-to-b from-amber-400 to-amber-600 text-slate-950 text-[8px] font-black px-2 py-0.5 rounded-md shadow border border-white uppercase tracking-tighter">
+                        ✓ VERIFIED
+                      </div>
+                    </div>
+
+                    <!-- Center Details Grid -->
+                    <div class="flex-1 text-[11px] space-y-1 leading-tight">
+                      <div class="grid grid-cols-12">
+                        <span class="col-span-4 font-bold text-emerald-900">Name:</span>
+                        <div class="col-span-8 font-extrabold text-slate-900">
+                          <span id="card_nameEn">${cardPreviewState.nameEn}</span>
+                          <span id="card_nameHi" class="block text-[10px] font-bold text-slate-600">${cardPreviewState.nameHi}</span>
+                        </div>
+                      </div>
+                      <div class="grid grid-cols-12">
+                        <span class="col-span-4 font-bold text-emerald-900">Father:</span>
+                        <div class="col-span-8 font-bold text-slate-800">
+                          <span id="card_fatherEn">${cardPreviewState.fatherEn}</span>
+                          <span id="card_fatherHi" class="block text-[10px] font-semibold text-slate-600">${cardPreviewState.fatherHi}</span>
+                        </div>
+                      </div>
+                      <div class="grid grid-cols-12">
+                        <span class="col-span-4 font-bold text-emerald-900">DOB:</span>
+                        <span id="card_dob" class="col-span-8 font-mono font-bold text-slate-900">${cardPreviewState.dob}</span>
+                      </div>
+                      <div class="grid grid-cols-12">
+                        <span class="col-span-4 font-bold text-emerald-900">Mobile:</span>
+                        <span id="card_mobile" class="col-span-8 font-mono font-bold text-slate-900">${cardPreviewState.mobile}</span>
+                      </div>
+                      <div class="grid grid-cols-12">
+                        <span class="col-span-4 font-bold text-emerald-900">Ref ID:</span>
+                        <span id="card_refNo" class="col-span-8 font-mono font-bold text-slate-800">${cardPreviewState.refNo}</span>
+                      </div>
+                      <div class="grid grid-cols-12">
+                        <span class="col-span-4 font-bold text-emerald-900">Farmer ID:</span>
+                        <span id="card_farmerId" class="col-span-8 font-mono font-black text-emerald-800 text-xs">${cardPreviewState.farmerId}</span>
+                      </div>
+                      <div class="grid grid-cols-12 pt-0.5">
+                        <span class="col-span-4 font-bold text-emerald-900">Address:</span>
+                        <span id="card_address" class="col-span-8 text-[9.5px] font-semibold text-slate-700 leading-snug line-clamp-2">${cardPreviewState.address}</span>
+                      </div>
+                    </div>
+
+                    <!-- Dynamic QR Code -->
+                    <div class="flex-shrink-0 flex flex-col items-center justify-end self-end mb-1">
+                      <div id="card_qrBox" class="p-1.5 bg-white rounded-xl border border-emerald-300 shadow-sm"></div>
+                    </div>
+                  </div>
+
+                  <!-- Bottom Footer Strip -->
+                  <div class="h-7 bg-emerald-900 text-white flex items-center justify-between px-4 border-t-2 border-amber-400">
+                    <span class="text-[9px] italic text-emerald-100">This card is only for personal use not for Govt. issue card.</span>
+                    <span class="text-[11px] font-extrabold text-amber-300 tracking-wide">फार्मर आईडी • FARMER ID</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- BACK SIDE CARD -->
+              <div>
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 text-center">Back Side (Dynamic Land Holding Table)</div>
+                <div id="pvcBackCard" class="pvc-card guilloche-bg text-slate-900 flex flex-col justify-between">
+                  <div class="pt-3 px-4">
+                    <div class="bg-gradient-to-r from-emerald-900 via-emerald-800 to-emerald-900 text-white text-center py-1.5 rounded-xl border-b-2 border-amber-400 shadow-sm">
+                      <span id="card_backHeader" class="text-xs font-extrabold tracking-wide text-amber-300">भूमि धारिता विवरण / LAND HOLDING DETAILS (DEMO DIST, UP)</span>
+                    </div>
+                  </div>
+
+                  <div class="px-4 py-2 flex-1 flex flex-col justify-between gap-2">
+                    <table id="card_landTable" class="w-full text-[10px] border-collapse rounded-lg overflow-hidden border border-emerald-700/40">
+                      <thead>
+                        <tr class="bg-emerald-800 text-white font-bold">
+                          <th class="py-1 px-2 text-left">District</th>
+                          <th class="py-1 px-2 text-left">Sub-District</th>
+                          <th class="py-1 px-2 text-left">Village</th>
+                          <th class="py-1 px-2 text-center">Survey/S No.</th>
+                          <th class="py-1 px-2 text-right">Area (Hectare)</th>
+                        </tr>
+                      </thead>
+                      <tbody id="card_landTbody" class="divide-y divide-emerald-200 bg-white/90 font-semibold text-slate-800"></tbody>
+                    </table>
+
+                    <div class="flex items-center justify-between gap-2 pt-1">
+                      <div>
+                        <svg id="card_barcode" class="h-8"></svg>
+                        <div class="text-[8.5px] font-bold text-slate-600">Plots: <span id="card_plotCount">2</span> | Date: ${cardPreviewState.issueDate}</div>
+                      </div>
+
+                      <div class="px-3 py-1 rounded-lg bg-amber-50 border border-amber-400 text-xs font-black text-emerald-950 shadow-sm">
+                        कुल भूमि / Total Area: <span id="card_totalArea" class="text-emerald-700">0.3750</span> Ha
+                      </div>
+
+                      <div class="text-right">
+                        <div class="text-[9px] font-extrabold text-emerald-800 border-t border-slate-400 pt-0.5 px-2">Authorized Signatory</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="h-7 bg-emerald-900 text-white flex items-center justify-between px-4 border-t-2 border-amber-400">
+                    <span class="text-[9px] italic text-emerald-100">This card is only for personal use not for Govt. issue card.</span>
+                    <span class="text-[11px] font-extrabold text-amber-300">फार्मर आईडी</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    renderEditorLandRows();
+    paintCardFromState(cardPreviewState);
+  }
+
+  function handleFarmerPdfDrop(e) {
+    e.preventDefault();
+    document.getElementById('fc_dropZone').classList.remove('drop-active');
+    const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (file) onFarmerPdfChosen(file);
+  }
+
+  function onFarmerPdfChosen(file) {
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
+      return showToast('Please select a valid PDF file!', 'error');
+    }
+    selectedFarmerPdfFile = file;
+    document.getElementById('fc_dropLabel').innerHTML = `<span class="text-emerald-700 dark:text-emerald-400"><i class="fa-solid fa-file-pdf mr-1"></i> ${file.name}</span>`;
+    const badge = document.getElementById('fc_fileBadge');
+    badge.textContent = formatBytes(file.size);
+    badge.classList.remove('hidden');
+
+    const fetchBtn = document.getElementById('fc_fetchBtn');
+    fetchBtn.classList.remove('hidden');
+    showToast('PDF Selected! Now click "Fetch Details from PDF".');
+  }
+
+  // Multi-Strategy Smart Extractor (Works on file:// AND http://, extracts text + land rows + photo)
+  async function fetchDetailsFromSelectedPdf() {
+    if (!selectedFarmerPdfFile) return showToast('Please select or drop a PDF file first!', 'error');
+    const btn = document.getElementById('fc_fetchBtn');
+    const status = document.getElementById('fc_fetchStatus');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Reading PDF & Extracting Details...</span>';
+
+    try {
+      const buf = await selectedFarmerPdfFile.arrayBuffer();
+      const pdf = await openPdfDocumentSafe(buf);
+
+      // Build both line-preserved text AND flat normalized text
+      let lines = [];
+      let flatText = '';
+
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const page = await pdf.getPage(p);
+        const content = await page.getTextContent();
+        let lastY = null;
+        let currentLine = '';
+
+        for (const item of content.items) {
+          const y = item.transform ? item.transform[5] : null;
+          if (lastY !== null && y !== null && Math.abs(y - lastY) > 4) {
+            if (currentLine.trim()) lines.push(currentLine.trim());
+            currentLine = '';
+          }
+          currentLine += (item.str || '') + ' ';
+          if (y !== null) lastY = y;
+        }
+        if (currentLine.trim()) lines.push(currentLine.trim());
+      }
+
+      flatText = lines.join(' \n ').replace(/[ \t]+/g, ' ');
+
+      // 1. Extract Farmer Photograph from Page 1
+      let extractedPhoto = false;
+      try {
+        const p1 = await pdf.getPage(1);
+        const ops = await p1.getOperatorList();
+        for (let i = 0; i < ops.fnArray.length; i++) {
+          if (ops.fnArray[i] === pdfjsLib.OPS.paintImageXObject || ops.fnArray[i] === pdfjsLib.OPS.paintJpegXObject) {
+            const imgName = ops.argsArray[i][0];
+            const imgObj = await new Promise(res => {
+              try { p1.objs.get(imgName, res); } catch (e) { res(null); }
+            });
+            if (imgObj && imgObj.width >= 50 && imgObj.height >= 60 && imgObj.width < 800) {
+              const cvs = document.createElement('canvas');
+              cvs.width = imgObj.width;
+              cvs.height = imgObj.height;
+              const ctx = cvs.getContext('2d');
+              if (imgObj.bitmap) {
+                ctx.drawImage(imgObj.bitmap, 0, 0);
+              } else if (imgObj.data) {
+                const imgData = ctx.createImageData(imgObj.width, imgObj.height);
+                if (imgObj.data.length === imgObj.width * imgObj.height * 4) {
+                  imgData.data.set(imgObj.data);
+                } else if (imgObj.data.length === imgObj.width * imgObj.height * 3) {
+                  for (let s = 0, d = 0; s < imgObj.data.length; s += 3, d += 4) {
+                    imgData.data[d] = imgObj.data[s];
+                    imgData.data[d + 1] = imgObj.data[s + 1];
+                    imgData.data[d + 2] = imgObj.data[s + 2];
+                    imgData.data[d + 3] = 255;
+                  }
+                }
+                ctx.putImageData(imgData, 0, 0);
+              }
+              editorBufferState.photoDataUrl = cvs.toDataURL('image/jpeg', 0.96);
+              extractedPhoto = true;
+              break;
+            }
+          }
+        }
+      } catch (photoErr) {
+        console.warn('Photo extraction fallback:', photoErr);
+      }
+
+      // 2. Flexible Field Extractors (Handles both single-line and multi-line AgriStack PDF layouts)
+      const joinedSingle = flatText.replace(/\n+/g, ' ').replace(/\s+/g, ' ');
+      const pick = (regex) => {
+        const m = joinedSingle.match(regex);
+        return m && m[1] ? m[1].trim() : '';
+      };
+
+      const farmerId = pick(/Farmer\s*ID[:\s]+(\d{8,16})/i);
+      const enrollNo = pick(/Farmer\s*enrollment\s*number[:\s]+([0-9_]+)/i);
+      const nameEn = pick(/Farmer\s*Name\s*as\s*per\s*Aadhaar\s*in\s*English[:\s]+([A-Za-z\s.]+?)(?=\s*Farmer's\s*Name|\s*Gender|\s*Caste)/i);
+      const nameHi = pick(/Farmer's\s*Name\s*in\s*Local\s*Language[:\s]+([^\nA-Za-z0-9]+?)(?=\s*Gender|\s*Caste)/i);
+      const dob = pick(/Date\s*of\s*Birth[:\s]+(\d{2}[\/\-]\d{2}[\/\-]\d{4})/i);
+      const fatherEn = pick(/Identifier\s*Name\s*In\s*English[:\s]+([A-Za-z\s.]+?)(?=\s*Identifier\s*Name\s*in\s*Local|\s*Mobile)/i);
+      const fatherHi = pick(/Identifier\s*Name\s*in\s*Local\s*Language[:\s]+([^\nA-Za-z0-9]+?)(?=\s*Mobile|\s*Farmer\s*Details)/i);
+      const mobile = pick(/Mobile\s*Number[:\s]+(\d{10})/i);
+      const addrEn = pick(/Address\s*In\s*English[:\s]+(.+?)(?=\s*Address\s*In\s*Local\s*Language|\s*Farmer\s*type)/i);
+
+      if (farmerId) editorBufferState.farmerId = farmerId;
+      if (enrollNo) editorBufferState.refNo = enrollNo.slice(-12);
+      if (nameEn) editorBufferState.nameEn = nameEn;
+      if (nameHi) editorBufferState.nameHi = nameHi;
+      if (dob) editorBufferState.dob = dob;
+      if (fatherEn) editorBufferState.fatherEn = fatherEn;
+      if (fatherHi) editorBufferState.fatherHi = fatherHi;
+      if (mobile) editorBufferState.mobile = mobile;
+      if (addrEn) editorBufferState.address = addrEn;
+
+      // 3. Robust Land Ownership Row Extractor (Supports split lines like "DHAULA NA", "Salepur Kotla", Hindi Khasra "84छ", etc.)
+      const parsedLands = [];
+      const landBlockRegex = /UTTAR\s+PRADESH\s+([A-Z]+)\s+([A-Z\s]+?)\s+([A-Za-z\s]+?)\s+(\d+[\u0900-\u097FA-Za-z0-9\/-]*)\s+(\d[\d\s]{7,18})[\s\S]*?(?:Joint|Single|Individual)\s+(?:Whole\s+Share|Part\s+Share)\s+([0-9]+\.[0-9]+)/gi;
+      let lm;
+      while ((lm = landBlockRegex.exec(joinedSingle)) !== null) {
+        parsedLands.push({
+          district: lm[1].trim(),
+          subDistrict: lm[2].replace(/\s+/g, '').trim(),
+          village: lm[3].replace(/\s+/g, ' ').trim(),
+          surveyNo: lm[4].trim(),
+          area: parseFloat(lm[6]).toFixed(4)
+        });
+      }
+
+      if (parsedLands.length > 0) {
+        editorBufferState.lands = parsedLands;
+      }
+
+      // Update Step 2 Editable Inputs
+      document.getElementById('ed_nameEn').value = editorBufferState.nameEn;
+      document.getElementById('ed_nameHi').value = editorBufferState.nameHi;
+      document.getElementById('ed_fatherEn').value = editorBufferState.fatherEn;
+      document.getElementById('ed_fatherHi').value = editorBufferState.fatherHi;
+      document.getElementById('ed_dob').value = editorBufferState.dob;
+      document.getElementById('ed_mobile').value = editorBufferState.mobile;
+      document.getElementById('ed_farmerId').value = editorBufferState.farmerId;
+      document.getElementById('ed_refNo').value = editorBufferState.refNo;
+      document.getElementById('ed_address').value = editorBufferState.address;
+
+      renderEditorLandRows();
+
+      status.classList.remove('hidden');
+      status.innerHTML = `<i class="fa-solid fa-circle-check mr-1"></i> Fetched: <strong>${editorBufferState.nameEn}</strong> (${editorBufferState.lands.length} Land Plots${extractedPhoto ? ' + Photo' : ''}). Now click <strong>"Generate Farmer Card"</strong> below!`;
+      showToast(`Details Fetched! (${editorBufferState.lands.length} plots found)`);
+    } catch (err) {
+      console.error('PDF Fetch Error:', err);
+      status.classList.remove('hidden');
+      status.innerHTML = `<span class="text-rose-600"><i class="fa-solid fa-triangle-exclamation mr-1"></i> PDF Read Notice: ${err.message}. You can still edit fields below & click Generate!</span>`;
+      showToast('Could not read PDF automatically — edit fields below.', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> <span>Fetch Details from PDF</span>';
+    }
+  }
+
+  function renderEditorLandRows() {
+    const list = document.getElementById('ed_landEditorList');
+    const countEl = document.getElementById('ed_landCount');
+    if (countEl) countEl.textContent = editorBufferState.lands.length;
+    if (!list) return;
+    list.innerHTML = editorBufferState.lands.map((row, idx) => `
+      <div class="grid grid-cols-12 gap-1.5 items-center bg-slate-50 dark:bg-slate-800 p-2 rounded-lg text-[11px]">
+        <input value="${row.district}" onchange="editorBufferState.lands[${idx}].district=this.value" placeholder="District" class="col-span-2 px-1.5 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" />
+        <input value="${row.subDistrict}" onchange="editorBufferState.lands[${idx}].subDistrict=this.value" placeholder="Tehsil" class="col-span-3 px-1.5 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" />
+        <input value="${row.village}" onchange="editorBufferState.lands[${idx}].village=this.value" placeholder="Village" class="col-span-3 px-1.5 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" />
+        <input value="${row.surveyNo}" onchange="editorBufferState.lands[${idx}].surveyNo=this.value" placeholder="Khasra" class="col-span-2 px-1.5 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono" />
+        <input value="${row.area}" onchange="editorBufferState.lands[${idx}].area=this.value" placeholder="Area" class="col-span-1 px-1 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono" />
+        <button type="button" onclick="editorBufferState.lands.splice(${idx},1);renderEditorLandRows()" class="col-span-1 text-rose-500 hover:text-rose-700 text-center">
+          <i class="fa-solid fa-trash"></i>
+        </button>
+      </div>
+    `).join('');
+  }
+
+  function addEditorLandRow() {
+    const first = editorBufferState.lands[0] || { district: 'HAPUR', subDistrict: 'DHAULANA', village: '', surveyNo: '', area: '0.0000' };
+    editorBufferState.lands.push({ district: first.district, subDistrict: first.subDistrict, village: first.village, surveyNo: '00', area: '0.0500' });
+    renderEditorLandRows();
+  }
+
+  function readEditorFields() {
+    editorBufferState.nameEn = document.getElementById('ed_nameEn').value;
+    editorBufferState.nameHi = document.getElementById('ed_nameHi').value;
+    editorBufferState.fatherEn = document.getElementById('ed_fatherEn').value;
+    editorBufferState.fatherHi = document.getElementById('ed_fatherHi').value;
+    editorBufferState.dob = document.getElementById('ed_dob').value;
+    editorBufferState.mobile = document.getElementById('ed_mobile').value;
+    editorBufferState.farmerId = document.getElementById('ed_farmerId').value;
+    editorBufferState.refNo = document.getElementById('ed_refNo').value;
+    editorBufferState.address = document.getElementById('ed_address').value;
+  }
+
+  function updateEditorPhoto(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      editorBufferState.photoDataUrl = e.target.result;
+      showToast('Photo uploaded! Click "Generate Farmer Card" to apply.');
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function generateFarmerCardNow() {
+    readEditorFields();
+    cardPreviewState = JSON.parse(JSON.stringify(editorBufferState));
+    const tag = document.getElementById('cardModeTag');
+    if (tag) {
+      tag.textContent = 'Generated Card';
+      tag.className = 'text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+    }
+    paintCardFromState(cardPreviewState);
+    showToast('Farmer Card Generated Successfully!');
+  }
+
+  function paintCardFromState(data) {
+    const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    const photoEl = document.getElementById('card_photoImg');
+    if (photoEl) photoEl.src = data.photoDataUrl;
+
+    set('card_nameEn', data.nameEn);
+    set('card_nameHi', data.nameHi);
+    set('card_fatherEn', data.fatherEn);
+    set('card_fatherHi', data.fatherHi);
+    set('card_dob', data.dob);
+    set('card_mobile', data.mobile);
+    set('card_farmerId', data.farmerId);
+    set('card_refNo', data.refNo);
+    set('card_address', data.address);
+
+    const tbody = document.getElementById('card_landTbody');
+    const table = document.getElementById('card_landTable');
+    const plotCount = data.lands.length;
+    const isCompact = plotCount > 6;
+    if (table) {
+      table.className = `w-full ${isCompact ? 'text-[8.5px]' : 'text-[10px]'} border-collapse rounded-lg overflow-hidden border border-emerald-700/40`;
+    }
+
+    let sumArea = 0;
+    if (tbody) {
+      if (plotCount === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-3 text-center text-slate-400">No land plots added</td></tr>`;
+      } else {
+        tbody.innerHTML = data.lands.map(r => {
+          const num = parseFloat(String(r.area).replace(/,/g, '')) || 0;
+          sumArea += num;
+          const cellPad = isCompact ? 'py-0.5 px-1.5' : 'py-1 px-2';
+          return `
+            <tr>
+              <td class="${cellPad}">${r.district}</td>
+              <td class="${cellPad}">${r.subDistrict}</td>
+              <td class="${cellPad}">${r.village}</td>
+              <td class="${cellPad} text-center font-mono">${r.surveyNo}</td>
+              <td class="${cellPad} text-right font-mono">${num.toFixed(4)} Ha</td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    set('card_plotCount', plotCount);
+    set('card_totalArea', sumArea.toFixed(4));
+    const dist = (data.lands[0] && data.lands[0].district) || 'UP';
+    set('card_backHeader', `भूमि धारिता विवरण / LAND HOLDING DETAILS (${dist}, UP)`);
+
+    const qrBox = document.getElementById('card_qrBox');
+    if (qrBox && window.QRCode) {
+      qrBox.innerHTML = '';
+      new QRCode(qrBox, {
+        text: `FarmerID:${data.farmerId}|Name:${data.nameEn}|DOB:${data.dob}|Plots:${plotCount}|Area:${sumArea.toFixed(4)}Ha`,
+        width: 68,
+        height: 68,
+        colorDark: '#064e3b',
+        colorLight: '#ffffff',
+        correctLevel: QRCode.CorrectLevel.M
+      });
+    }
+
+    if (window.JsBarcode && document.getElementById('card_barcode')) {
+      try {
+        JsBarcode('#card_barcode', `AID-${data.farmerId || '000000'}`, {
+          format: 'CODE128',
+          width: 1.2,
+          height: 26,
+          fontSize: 9,
+          margin: 0,
+          background: 'transparent'
+        });
+      } catch (e) {}
+    }
+  }
+
+  async function downloadFarmerCards(type) {
+    const area = document.getElementById('farmerPrintArea');
+    const safeName = (cardPreviewState.nameEn || 'Farmer').replace(/\s+/g, '_');
+    if (type === 'pdf') {
+      const opt = {
+        margin: 8,
+        filename: `${safeName}_Farmer_Card_300DPI.pdf`,
+        image: { type: 'jpeg', quality: 1.0 },
+        html2canvas: { scale: 3, useCORS: true, backgroundColor: '#ffffff' },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+      };
+      await html2pdf().set(opt).from(area).save();
+      showToast('300 DPI Farmer Card PDF Downloaded!');
+    } else {
+      const worker = html2pdf().set({ html2canvas: { scale: 3, useCORS: true, backgroundColor: '#ffffff' } }).from(area).toCanvas();
+      const canvas = await worker.get('canvas');
+      canvas.toBlob(b => triggerDownload(b, `${safeName}_Farmer_Card_HD.png`), 'image/png');
+    }
+  }
+
+  // ============================================================================
+  // 2–18. REMAINING CSC, PHOTO & KB TOOLS
+  // ============================================================================
+  function renderSmartIdPrint(el) {
+    el.innerHTML = `
+      <div class="max-w-4xl mx-auto bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <label class="border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-indigo-500 rounded-xl p-5 text-center cursor-pointer">
+            <i class="fa-solid fa-id-card text-2xl text-indigo-500 mb-1"></i>
+            <p class="font-bold text-xs" id="id_fName">Upload ID Card FRONT Image</p>
+            <input type="file" accept="image/*" class="hidden" onchange="window._idFront=this.files[0];document.getElementById('id_fName').textContent=this.files[0].name;" />
+          </label>
+          <label class="border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-indigo-500 rounded-xl p-5 text-center cursor-pointer">
+            <i class="fa-solid fa-id-card-clip text-2xl text-indigo-500 mb-1"></i>
+            <p class="font-bold text-xs" id="id_bName">Upload ID Card BACK Image</p>
+            <input type="file" accept="image/*" class="hidden" onchange="window._idBack=this.files[0];document.getElementById('id_bName').textContent=this.files[0].name;" />
+          </label>
+        </div>
+        <div class="flex flex-wrap gap-3 items-center">
+          <select id="id_sheet" class="px-3.5 py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+            <option value="a4">A4 Sheet (300 DPI — CR80 Standard 85.6 × 54 mm)</option>
+            <option value="4x6">4×6 Photo Paper Sheet (Front & Back)</option>
+          </select>
+          <button onclick="generateIdPrintSheet()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow">
+            <i class="fa-solid fa-print mr-1.5"></i> Generate Print Sheet & Download
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  async function generateIdPrintSheet() {
+    if (!window._idFront) return showToast('Please upload at least Front ID image!', 'error');
+    const sheet = document.getElementById('id_sheet').value;
+    const canvas = document.createElement('canvas');
+    canvas.width = sheet === 'a4' ? 2480 : 1200;
+    canvas.height = sheet === 'a4' ? 3508 : 1800;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const cardW = 1011, cardH = 638;
+    const fImg = await loadImage(window._idFront);
+    ctx.drawImage(fImg, 120, 140, cardW, cardH);
+    ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2; ctx.strokeRect(120, 140, cardW, cardH);
+
+    if (window._idBack) {
+      const bImg = await loadImage(window._idBack);
+      const bx = sheet === 'a4' ? 1250 : 120;
+      const by = sheet === 'a4' ? 140 : 880;
+      ctx.drawImage(bImg, bx, by, cardW, cardH);
+      ctx.strokeRect(bx, by, cardW, cardH);
+    }
+    canvas.toBlob(b => triggerDownload(b, `Smart_ID_Print_${sheet.toUpperCase()}_300DPI.jpg`), 'image/jpeg', 0.98);
+  }
+
+  function loadImage(file) {
+    return new Promise((res, rej) => {
+      const u = URL.createObjectURL(file);
+      const i = new Image();
+      i.onload = () => { URL.revokeObjectURL(u); res(i); };
+      i.onerror = rej;
+      i.src = u;
+    });
+  }
+
+  function renderPassportMaker(el) {
+    el.innerHTML = `
+      <div class="max-w-3xl mx-auto bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <label class="block border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-blue-500 rounded-xl p-6 text-center cursor-pointer">
+          <i class="fa-solid fa-user-tie text-3xl text-blue-500 mb-2"></i>
+          <p class="font-bold text-sm" id="pp_name">Upload Customer Portrait Photo</p>
+          <input type="file" accept="image/*" class="hidden" onchange="window._ppFile=this.files[0];document.getElementById('pp_name').textContent=this.files[0].name;" />
+        </label>
+        <div class="grid grid-cols-2 gap-3">
+          <select id="pp_count" class="px-3 py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800">
+            <option value="8">8 Photos (4×6 Sheet — 300 DPI)</option>
+            <option value="12">12 Photos (4×6 Sheet — 300 DPI)</option>
+            <option value="30">30 Photos (A4 Sheet — 300 DPI)</option>
+          </select>
+          <button onclick="buildPassportSheet()" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm">
+            <i class="fa-solid fa-download mr-1"></i> Generate & Download Sheet
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  async function buildPassportSheet() {
+    if (!window._ppFile) return showToast('Upload a photo first!', 'error');
+    const count = parseInt(document.getElementById('pp_count').value);
+    const isA4 = count === 30;
+    const canvas = document.createElement('canvas');
+    canvas.width = isA4 ? 2480 : 1800;
+    canvas.height = isA4 ? 3508 : 1200;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const img = await loadImage(window._ppFile);
+    const cols = isA4 ? 5 : 4;
+    const rows = Math.ceil(count / cols);
+    const pw = isA4 ? 413 : 390, ph = isA4 ? 531 : 490, gap = 35;
+
+    let drawn = 0;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (drawn >= count) break;
+        const x = 60 + c * (pw + gap), y = 60 + r * (ph + gap);
+        ctx.drawImage(img, x, y, pw, ph);
+        ctx.strokeStyle = '#334155'; ctx.lineWidth = 2; ctx.strokeRect(x, y, pw, ph);
+        drawn++;
+      }
+    }
+    canvas.toBlob(b => triggerDownload(b, `Passport_Sheet_${count}_Photos_300DPI.jpg`), 'image/jpeg', 0.98);
+  }
+
+  function renderPanResizer(el) {
+    el.innerHTML = `
+      <div class="max-w-3xl mx-auto bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
+            <h4 class="font-bold text-sm text-amber-600">1. PAN Photo (213×213 px, &lt; 30 KB)</h4>
+            <input type="file" accept="image/*" onchange="processPanAsset(this.files[0], 'photo')" class="text-xs" />
+          </div>
+          <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
+            <h4 class="font-bold text-sm text-amber-600">2. PAN Signature (400×200 px, &lt; 30 KB)</h4>
+            <input type="file" accept="image/*" onchange="processPanAsset(this.files[0], 'sign')" class="text-xs" />
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  async function processPanAsset(file, kind) {
+    if (!file) return;
+    const img = await loadImage(file);
+    const canvas = document.createElement('canvas');
+    canvas.width = kind === 'photo' ? 213 : 400;
+    canvas.height = kind === 'photo' ? 213 : 200;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const res = await encodeCanvasToTargetRange(canvas, 'image/jpeg', { enforceRange: true, minKb: 12, maxKb: 29, antiPixel: true });
+    triggerDownload(res.blob, `PAN_${kind}_${canvas.width}x${canvas.height}.jpg`);
+  }
+
+  function renderExamResizer(el) {
+    el.innerHTML = `
+      <div class="max-w-3xl mx-auto bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <input type="file" accept="image/*" id="ex_file" class="block w-full text-sm" />
+        <div class="grid grid-cols-2 gap-3">
+          <input type="text" id="ex_candName" placeholder="Candidate Name" class="px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800" />
+          <input type="text" id="ex_dop" placeholder="DOP: 17/12/2026" class="px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800" />
+        </div>
+        ${kbRangeWidgetHtml('ex', 20, 50)}
+        <button onclick="runExamPhoto()" class="w-full py-3 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-sm">
+          <i class="fa-solid fa-download mr-1"></i> Generate Exam Photo & Download
+        </button>
+      </div>
+    `;
+  }
+
+  async function runExamPhoto() {
+    const file = document.getElementById('ex_file').files[0];
+    if (!file) return showToast('Select photo first!', 'error');
+    const img = await loadImage(file);
+    const canvas = document.createElement('canvas');
+    canvas.width = 413; canvas.height = 531;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, 413, 455);
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 455, 413, 76);
+    ctx.fillStyle = '#000000'; ctx.font = 'bold 20px Inter, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText((document.getElementById('ex_candName').value || 'CANDIDATE NAME').toUpperCase(), 206, 484);
+    ctx.font = 'bold 18px Inter, sans-serif';
+    ctx.fillText(document.getElementById('ex_dop').value || 'DOP: 17/12/2026', 206, 514);
+
+    const res = await encodeCanvasToTargetRange(canvas, 'image/jpeg', {
+      enforceRange: document.getElementById('ex_enableRange').checked,
+      minKb: parseFloat(document.getElementById('ex_minKb').value) || 20,
+      maxKb: parseFloat(document.getElementById('ex_maxKb').value) || 50,
+      antiPixel: true
+    });
+    triggerDownload(res.blob, 'Exam_Photo_Name_DOP.jpg');
+  }
+
+  function renderStampMaker(el) {
+    el.innerHTML = `
+      <div class="max-w-2xl mx-auto bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <input id="st_top" value="STAR JAN SEVA KENDRA" oninput="drawStamp()" class="px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800" />
+          <input id="st_bot" value="HAPUR (U.P.) - 245101" oninput="drawStamp()" class="px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800" />
+          <input id="st_mid" value="AUTHORIZED VLE" oninput="drawStamp()" class="px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800" />
+          <input type="color" id="st_col" value="#1d4ed8" onchange="drawStamp()" class="h-10 w-full rounded-xl cursor-pointer" />
+        </div>
+        <div class="p-6 rounded-xl checkerboard flex justify-center">
+          <canvas id="st_canvas" width="280" height="280"></canvas>
+        </div>
+        <button onclick="document.getElementById('st_canvas').toBlob(b=>triggerDownload(b,'Digital_Stamp.png'))" class="w-full py-3 rounded-xl bg-cyan-600 text-white font-bold text-sm">
+          <i class="fa-solid fa-download mr-1"></i> Download Transparent PNG Stamp
+        </button>
+      </div>
+    `;
+    setTimeout(drawStamp, 30);
+  }
+
+  function drawStamp() {
+    const c = document.getElementById('st_canvas'); if (!c) return;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 280, 280);
+    const col = document.getElementById('st_col').value;
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(140, 140, 125, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(140, 140, 114, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(140, 140, 72, 0, Math.PI * 2); ctx.stroke();
+    ctx.font = 'bold 14px Inter, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(document.getElementById('st_mid').value, 140, 145);
+
+    const drawArcText = (txt, radius, startAngle, step) => {
+      for (let i = 0; i < txt.length; i++) {
+        ctx.save(); ctx.translate(140, 140); ctx.rotate(startAngle + i * step);
+        ctx.fillText(txt[i], 0, -radius); ctx.restore();
+      }
+    };
+    const topTxt = document.getElementById('st_top').value;
+    drawArcText(topTxt, 90, -((topTxt.length - 1) * 0.13) / 2, 0.13);
+    ctx.font = 'bold 12px Inter, sans-serif';
+    ctx.fillText(document.getElementById('st_bot').value, 140, 232);
+  }
+
+  function renderWhatsappEnhancer(el) {
+    el.innerHTML = `
+      <div class="max-w-3xl mx-auto bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <label class="block border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-teal-500 rounded-xl p-6 text-center cursor-pointer">
+          <i class="fa-solid fa-wand-magic-sparkles text-3xl text-teal-500 mb-2"></i>
+          <p class="font-bold text-sm">Upload Dark/Shadowy Mobile Document Photo</p>
+          <input type="file" accept="image/*" class="hidden" onchange="enhanceWhatsappDoc(this.files[0])" />
+        </label>
+      </div>
+    `;
+  }
+
+  async function enhanceWhatsappDoc(file) {
+    if (!file) return;
+    const img = await loadImage(file);
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.filter = 'grayscale(100%) contrast(165%) brightness(118%)';
+    ctx.drawImage(img, 0, 0);
+    canvas.toBlob(b => triggerDownload(b, 'Clean_Printable_Document.jpg'), 'image/jpeg', 0.95);
+  }
+
+  function kbRangeWidgetHtml(prefix, defaultMin = 50, defaultMax = 200) {
+    return `
+      <div class="p-4 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase text-emerald-700 dark:text-emerald-300">Target Output Size Range (KB)</span>
+          <label class="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
+            <input type="checkbox" id="${prefix}_enableRange" checked class="rounded text-emerald-600" /> Enforce KB Range
+          </label>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <span class="block text-[11px] text-slate-500 mb-1">Min Size (KB)</span>
+            <input type="number" id="${prefix}_minKb" value="${defaultMin}" class="w-full px-3 py-1.5 text-sm font-mono font-bold rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+          </div>
+          <div>
+            <span class="block text-[11px] text-slate-500 mb-1">Max Size (KB)</span>
+            <input type="number" id="${prefix}_maxKb" value="${defaultMax}" class="w-full px-3 py-1.5 text-sm font-mono font-bold rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+          </div>
+        </div>
+        <label class="flex items-center gap-2 text-xs font-medium cursor-pointer">
+          <input type="checkbox" id="${prefix}_antiPixel" checked class="rounded text-emerald-600" />
+          <span><strong>Anti-Pixelation Lock:</strong> Preserve crisp edges & prevent blur</span>
+        </label>
+      </div>
+    `;
+  }
+
+  async function encodeCanvasToTargetRange(sourceCanvas, mimeType, { enforceRange = true, minKb = 50, maxKb = 200, antiPixel = true } = {}) {
+    const toBlob = (cvs, t, q) => new Promise(r => cvs.toBlob(b => r(b), t, q));
+    const effectiveMime = (mimeType === 'image/png' && enforceRange) ? 'image/jpeg' : mimeType;
+    if (!enforceRange) return { blob: await toBlob(sourceCanvas, mimeType, 0.94), note: 'Original High-DPI' };
+
+    const minBytes = Math.max(1024, minKb * 1024);
+    const maxBytes = Math.max(minBytes + 2048, maxKb * 1024);
+    let bestBlob = await toBlob(sourceCanvas, effectiveMime, 0.98);
+    let bestQ = 0.98;
+
+    let low = antiPixel ? 0.45 : 0.15, high = 0.98;
+    for (let i = 0; i < 9; i++) {
+      const mid = (low + high) / 2;
+      const b = await toBlob(sourceCanvas, effectiveMime, mid);
+      bestBlob = b; bestQ = mid;
+      if (b.size > maxBytes) high = mid;
+      else if (b.size < minBytes) low = mid;
+      else break;
+    }
+
+    let scale = 1.0, attempts = 0;
+    while (bestBlob.size > maxBytes && attempts < 6) {
+      attempts++; scale *= 0.85;
+      const tmp = document.createElement('canvas');
+      tmp.width = Math.max(120, Math.round(sourceCanvas.width * scale));
+      tmp.height = Math.max(120, Math.round(sourceCanvas.height * scale));
+      const ctx = tmp.getContext('2d');
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(sourceCanvas, 0, 0, tmp.width, tmp.height);
+      bestBlob = await toBlob(tmp, effectiveMime, Math.max(0.75, bestQ));
+    }
+    return { blob: bestBlob, note: `Quality ${Math.round(bestQ * 100)}%, Scale ${Math.round(scale * 100)}%` };
+  }
+
+  function renderQrTool(el) {
+    el.innerHTML = `
+      <div class="max-w-xl mx-auto bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <input id="qr_in" value="upi://pay?pa=starcsc@upi&pn=Star%20CSC%20Services" oninput="makeQr()" class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800" />
+        <div class="p-6 checkerboard rounded-xl flex justify-center"><div id="qr_out" class="p-3 bg-white rounded-xl"></div></div>
+        <button onclick="document.querySelector('#qr_out canvas').toBlob(b=>triggerDownload(b,'CSC_QR_HD.png'))" class="w-full py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm">Download QR PNG</button>
+      </div>
+    `;
+    setTimeout(makeQr, 30);
+  }
+  function makeQr() {
+    const b = document.getElementById('qr_out'); if (!b) return; b.innerHTML = '';
+    new QRCode(b, { text: document.getElementById('qr_in').value || 'SUPI', width: 220, height: 220 });
+  }
+
+  function renderImageCompressor(el) {
+    el.innerHTML = `
+      <div class="max-w-3xl mx-auto bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <input type="file" accept="image/*" id="ic_f" class="block w-full text-sm" />
+        ${kbRangeWidgetHtml('ic', 40, 120)}
+        <button onclick="runIc()" class="w-full py-3 rounded-xl bg-indigo-600 text-white font-bold text-sm">Compress & Download</button>
+      </div>
+    `;
+  }
+  async function runIc() {
+    const f = document.getElementById('ic_f').files[0]; if (!f) return;
+    const img = await loadImage(f);
+    const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.getContext('2d').drawImage(img, 0, 0);
+    const r = await encodeCanvasToTargetRange(c, 'image/jpeg', {
+      enforceRange: document.getElementById('ic_enableRange').checked,
+      minKb: parseFloat(document.getElementById('ic_minKb').value) || 40,
+      maxKb: parseFloat(document.getElementById('ic_maxKb').value) || 120
+    });
+    triggerDownload(r.blob, f.name.replace(/\.[^.]+$/, '') + '_compressed.jpg');
+  }
+
+  function renderImageConverter(el) {
+    el.innerHTML = `
+      <div class="max-w-3xl mx-auto bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <input type="file" accept="image/*" id="cv_f" class="block w-full text-sm" />
+        <select id="cv_t" class="w-full px-3 py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800">
+          <option value="image/jpeg">JPG</option><option value="image/png">PNG</option><option value="image/webp">WebP</option>
+        </select>
+        <button onclick="runCv()" class="w-full py-3 rounded-xl bg-purple-600 text-white font-bold text-sm">Convert & Download</button>
+      </div>
+    `;
+  }
+  async function runCv() {
+    const f = document.getElementById('cv_f').files[0]; if (!f) return;
+    const img = await loadImage(f);
+    const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.getContext('2d').drawImage(img, 0, 0);
+    const t = document.getElementById('cv_t').value;
+    c.toBlob(b => triggerDownload(b, 'Converted.' + t.split('/')[1]), t, 0.95);
+  }
+
+  function renderImageCropTool(el) {
+    el.innerHTML = `
+      <div class="max-w-3xl mx-auto bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <input type="file" accept="image/*" id="rz_f" class="block w-full text-sm" />
+        <div class="grid grid-cols-2 gap-3">
+          <input type="number" id="rz_w" placeholder="Width px" class="px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800" />
+          <input type="number" id="rz_h" placeholder="Height px" class="px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800" />
+        </div>
+        <button onclick="runRz()" class="w-full py-3 rounded-xl bg-pink-600 text-white font-bold text-sm">Resize & Download</button>
+      </div>
+    `;
+  }
+  async function runRz() {
+    const f = document.getElementById('rz_f').files[0]; if (!f) return;
+    const img = await loadImage(f);
+    const c = document.createElement('canvas');
+    c.width = parseInt(document.getElementById('rz_w').value) || img.naturalWidth;
+    c.height = parseInt(document.getElementById('rz_h').value) || img.naturalHeight;
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    c.toBlob(b => triggerDownload(b, `Resized_${c.width}x${c.height}.png`), 'image/png');
+  }
+
+  function renderPdfCompressor(el) {
+    el.innerHTML = `
+      <div class="max-w-3xl mx-auto bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <input type="file" accept="application/pdf" id="pc_f" class="block w-full text-sm" />
+        ${kbRangeWidgetHtml('pc', 100, 300)}
+        <button onclick="runPc()" class="w-full py-3 rounded-xl bg-rose-600 text-white font-bold text-sm">Compress PDF & Download</button>
+      </div>
+    `;
+  }
+  async function runPc() {
+    const f = document.getElementById('pc_f').files[0]; if (!f) return;
+    const pdf = await openPdfDocumentSafe(await f.arrayBuffer());
+    const out = await PDFLib.PDFDocument.create();
+    const maxKb = parseFloat(document.getElementById('pc_maxKb').value) || 300;
+    const minKb = parseFloat(document.getElementById('pc_minKb').value) || 100;
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const p = await pdf.getPage(i);
+      const vp = p.getViewport({ scale: 1.8 });
+      const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+      await p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+      const enc = await encodeCanvasToTargetRange(c, 'image/jpeg', { minKb: minKb / pdf.numPages, maxKb: maxKb / pdf.numPages });
+      const jpg = await out.embedJpg(await enc.blob.arrayBuffer());
+      const op = out.addPage([vp.width, vp.height]);
+      op.drawImage(jpg, { x: 0, y: 0, width: vp.width, height: vp.height });
+    }
+    triggerDownload(new Blob([await out.save()], { type: 'application/pdf' }), f.name.replace(/\.pdf$/i, '_compressed.pdf'));
+  }
+
+  function renderJpgToPdf(el) {
+    el.innerHTML = `
+      <div class="max-w-3xl mx-auto bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <input type="file" accept="image/*" multiple id="j2p_f" class="block w-full text-sm" />
+        <button onclick="runJ2p()" class="w-full py-3 rounded-xl bg-amber-600 text-white font-bold text-sm">Create PDF & Download</button>
+      </div>
+    `;
+  }
+  async function runJ2p() {
+    const files = document.getElementById('j2p_f').files; if (!files.length) return;
+    const doc = await PDFLib.PDFDocument.create();
+    for (const f of files) {
+      const img = await loadImage(f);
+      const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+      c.getContext('2d').drawImage(img, 0, 0);
+      const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.95));
+      const emb = await doc.embedJpg(await b.arrayBuffer());
+      const p = doc.addPage([emb.width, emb.height]);
+      p.drawImage(emb, { x: 0, y: 0, width: emb.width, height: emb.height });
+    }
+    triggerDownload(new Blob([await doc.save()], { type: 'application/pdf' }), 'Images_Combined.pdf');
+  }
+
+  function renderPdfToJpg(el) {
+    el.innerHTML = `
+      <div class="max-w-3xl mx-auto bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <input type="file" accept="application/pdf" id="p2j_f" class="block w-full text-sm" />
+        <button onclick="runP2j()" class="w-full py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm">Convert All Pages to JPG (.ZIP)</button>
+      </div>
+    `;
+  }
+  async function runP2j() {
+    const f = document.getElementById('p2j_f').files[0]; if (!f) return;
+    const pdf = await openPdfDocumentSafe(await f.arrayBuffer());
+    const zip = new JSZip();
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const p = await pdf.getPage(i);
+      const vp = p.getViewport({ scale: 2.5 });
+      const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+      await p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+      const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.95));
+      zip.file(`Page_${i}.jpg`, b);
+    }
+    triggerDownload(await zip.generateAsync({ type: 'blob' }), 'PDF_Pages_HD.zip');
+  }
+
+  function renderWordToPdf(el) {
+    el.innerHTML = `
+      <div class="max-w-3xl mx-auto bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <input type="file" accept=".docx" onchange="runW2p(this.files[0])" class="block w-full text-sm" />
+        <div id="w2p_box" class="p-6 bg-white text-slate-900 rounded-xl border"></div>
+      </div>
+    `;
+  }
+  async function runW2p(f) {
+    if (!f) return;
+    const r = await mammoth.convertToHtml({ arrayBuffer: await f.arrayBuffer() });
+    const box = document.getElementById('w2p_box');
+    box.innerHTML = r.value;
+    await html2pdf().from(box).save(f.name.replace(/\.docx$/i, '.pdf'));
+  }
+
+  function renderPdfToWord(el) {
+    el.innerHTML = `
+      <div class="max-w-3xl mx-auto bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <input type="file" accept="application/pdf" onchange="runP2w(this.files[0])" class="block w-full text-sm" />
+      </div>
+    `;
+  }
+  async function runP2w(f) {
+    if (!f) return;
+    const pdf = await openPdfDocumentSafe(await f.arrayBuffer());
+    let txt = '';
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const c = await (await pdf.getPage(i)).getTextContent();
+      txt += c.items.map(x => x.str).join(' ') + '\n\n';
+    }
+    triggerDownload(new Blob(['\ufeff' + txt], { type: 'application/msword' }), f.name.replace(/\.pdf$/i, '.doc'));
+  }
+
+  function renderPdfMerge(el) {
+    el.innerHTML = `
+      <div class="max-w-3xl mx-auto bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <input type="file" accept="application/pdf" multiple id="mg_f" class="block w-full text-sm" />
+        <button onclick="runMg()" class="w-full py-3 rounded-xl bg-fuchsia-600 text-white font-bold text-sm">Merge & Download PDF</button>
+      </div>
+    `;
+  }
+  async function runMg() {
+    const files = document.getElementById('mg_f').files; if (files.length < 2) return;
+    const out = await PDFLib.PDFDocument.create();
+    for (const f of files) {
+      const src = await PDFLib.PDFDocument.load(await f.arrayBuffer());
+      (await out.copyPages(src, src.getPageIndices())).forEach(p => out.addPage(p));
+    }
+    triggerDownload(new Blob([await out.save()], { type: 'application/pdf' }), 'Merged.pdf');
+  }
+
+  function renderPdfSplit(el) {
+    el.innerHTML = `
+      <div class="max-w-3xl mx-auto bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <input type="file" accept="application/pdf" onchange="runSp(this.files[0])" class="block w-full text-sm" />
+      </div>
+    `;
+  }
+  async function runSp(f) {
+    if (!f) return;
+    const src = await PDFLib.PDFDocument.load(await f.arrayBuffer());
+    const zip = new JSZip();
+    for (let i = 0; i < src.getPageCount(); i++) {
+      const d = await PDFLib.PDFDocument.create();
+      d.addPage((await d.copyPages(src, [i]))[0]);
+      zip.file(`Page_${i + 1}.pdf`, await d.save());
+    }
+    triggerDownload(await zip.generateAsync({ type: 'blob' }), 'Split_Pages.zip');
+  }
+
+  filterTools();
+</script>
+</body>
+</html>

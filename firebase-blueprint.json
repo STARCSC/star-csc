@@ -1,0 +1,330 @@
+{
+  "entities": {
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Public branding, contact info, timings, hero copy, and center status managed by the admin.",
+      "type": "object",
+      "properties": {
+        "shopName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "regionalLabel": { "type": "string", "maxLength": 120 },
+        "proprietorName": { "type": "string", "maxLength": 80 },
+        "heroHeadline": { "type": "string", "minLength": 4, "maxLength": 140 },
+        "heroDescription": { "type": "string", "maxLength": 400 },
+        "heroCtaText": { "type": "string", "maxLength": 40 },
+        "heroImageUrl": { "type": "string", "maxLength": 300 },
+        "aboutText": { "type": "string", "maxLength": 800 },
+        "centerStatus": { "type": "string", "enum": ["open", "break", "closed"] },
+        "statusNote": { "type": "string", "maxLength": 140 },
+        "phone": { "type": "string", "maxLength": 20 },
+        "whatsapp": { "type": "string", "maxLength": 20 },
+        "email": { "type": "string", "maxLength": 100 },
+        "address": { "type": "string", "maxLength": 240 },
+        "cityDistrict": { "type": "string", "maxLength": 100 },
+        "mapUrl": { "type": "string", "maxLength": 300 },
+        "weekdayHours": { "type": "string", "maxLength": 80 },
+        "sundayHours": { "type": "string", "maxLength": 80 },
+        "footerDisclaimer": { "type": "string", "maxLength": 240 },
+        "requireTrackingOtp": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "shopName",
+        "regionalLabel",
+        "proprietorName",
+        "heroHeadline",
+        "heroDescription",
+        "heroCtaText",
+        "heroImageUrl",
+        "aboutText",
+        "centerStatus",
+        "statusNote",
+        "phone",
+        "whatsapp",
+        "email",
+        "address",
+        "cityDistrict",
+        "mapUrl",
+        "weekdayHours",
+        "sundayHours",
+        "footerDisclaimer",
+        "requireTrackingOtp",
+        "updatedAt"
+      ]
+    },
+    "ServiceItem": {
+      "title": "ServiceItem",
+      "description": "A citizen service offered at the Jan Seva Kendra with fee, processing time, required documents, and admin-editable dynamic form fields.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "subtitle": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "pdfCategory": { "type": "string", "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 400 },
+        "fee": { "type": "number" },
+        "feeNote": { "type": "string", "maxLength": 120 },
+        "processingTime": { "type": "string", "maxLength": 60 },
+        "documents": { "type": "array", "description": "Up to 20 required document labels" },
+        "docSpecs": { "type": "array", "description": "Up to 20 structured document specs with mandatory and allowUpload toggles" },
+        "allowUpload": { "type": "boolean" },
+        "allowQty": { "type": "boolean" },
+        "qtyLabel": { "type": "string", "maxLength": 120 },
+        "defaultQty": { "type": "number" },
+        "isBijliBill": { "type": "boolean" },
+        "isRationCardService": { "type": "boolean" },
+        "conditions": { "type": "array", "description": "Up to 10 conditional pricing/document options" },
+        "customFields": { "type": "array", "description": "Up to 12 admin-defined custom form fields" },
+        "featured": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "subtitle",
+        "category",
+        "description",
+        "fee",
+        "feeNote",
+        "processingTime",
+        "documents",
+        "featured",
+        "active",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NoticeItem": {
+      "title": "NoticeItem",
+      "description": "Important public announcement or government deadline posted by the admin.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "body": { "type": "string", "maxLength": 500 },
+        "dateLabel": { "type": "string", "maxLength": 40 },
+        "priority": { "type": "string", "enum": ["normal", "important", "urgent"] },
+        "linkUrl": { "type": "string", "maxLength": 300 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "dateLabel", "priority", "linkUrl", "active", "createdAt", "updatedAt"]
+    },
+    "FaqItem": {
+      "title": "FaqItem",
+      "description": "Frequently asked question displayed on the public portal.",
+      "type": "object",
+      "properties": {
+        "question": { "type": "string", "minLength": 4, "maxLength": 180 },
+        "answer": { "type": "string", "minLength": 4, "maxLength": 600 },
+        "sortOrder": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["question", "answer", "sortOrder", "active", "createdAt", "updatedAt"]
+    },
+    "CustomerInquiry": {
+      "title": "CustomerInquiry",
+      "description": "Private customer service request containing PII. Readable and manageable only by admins.",
+      "type": "object",
+      "properties": {
+        "trackingCode": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_\\-]{2,39}$", "maxLength": 40 },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "phone": { "type": "string", "pattern": "^[0-9]{10}$", "maxLength": 10 },
+        "serviceId": { "type": "string", "maxLength": 128 },
+        "serviceName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "preferredSlot": { "type": "string", "maxLength": 60 },
+        "message": { "type": "string", "maxLength": 500 },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "in_progress", "approved", "ready", "completed", "cancelled"]
+        },
+        "publicNote": { "type": "string", "maxLength": 50000 },
+        "adminNote": { "type": "string", "maxLength": 400 },
+        "downloadUrl": { "type": "string", "maxLength": 500 },
+        "downloadLabel": { "type": "string", "maxLength": 80 },
+        "officialTrackUrl": { "type": "string", "maxLength": 500 },
+        "showTrackUrlToCustomer": { "type": "boolean" },
+        "paymentMode": { "type": "string", "enum": ["", "cash", "upi"] },
+        "paymentUtr": { "type": "string", "maxLength": 60 },
+        "paymentAmount": { "type": "number" },
+        "docFee": { "type": "number" },
+        "trackingSteps": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": { "type": "string", "minLength": 1, "maxLength": 180 },
+              "status": { "type": "string", "enum": ["completed", "pending", "rejected"] }
+            },
+            "required": ["label", "status"]
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "trackingCode",
+        "customerName",
+        "phone",
+        "serviceId",
+        "serviceName",
+        "preferredSlot",
+        "message",
+        "status",
+        "publicNote",
+        "adminNote",
+        "downloadUrl",
+        "downloadLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TrackingStatus": {
+      "title": "TrackingStatus",
+      "description": "Non-PII public lookup document allowing citizens to check their request status using an exact tracking code.",
+      "type": "object",
+      "properties": {
+        "inquiryId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 80 },
+        "serviceName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "in_progress", "approved", "ready", "completed", "cancelled"]
+        },
+        "publicNote": { "type": "string", "maxLength": 50000 },
+        "downloadUrl": { "type": "string", "maxLength": 500 },
+        "downloadLabel": { "type": "string", "maxLength": 80 },
+        "officialTrackUrl": { "type": "string", "maxLength": 500 },
+        "showTrackUrlToCustomer": { "type": "boolean" },
+        "paymentMode": { "type": "string", "enum": ["", "cash", "upi"] },
+        "paymentUtr": { "type": "string", "maxLength": 60 },
+        "paymentAmount": { "type": "number" },
+        "docFee": { "type": "number" },
+        "trackingSteps": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": { "type": "string", "minLength": 1, "maxLength": 180 },
+              "status": { "type": "string", "enum": ["completed", "pending", "rejected"] }
+            },
+            "required": ["label", "status"]
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "inquiryId",
+        "serviceName",
+        "status",
+        "publicNote",
+        "downloadUrl",
+        "downloadLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TrackingPhoneIndex": {
+      "title": "TrackingPhoneIndex",
+      "description": "Non-PII index mapping a 10-digit mobile number to its bounded list of tracking codes (max 50) for exact-key customer tracking lookup.",
+      "type": "object",
+      "properties": {
+        "trackingCodes": {
+          "type": "array",
+          "description": "Up to 50 tracking codes associated with this 10-digit phone number"
+        },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["trackingCodes", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Trusted admin allowlist document granting full portal management access.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 120 },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "addedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "displayName", "addedAt"]
+    },
+    "TrackingFileManifest": {
+      "title": "TrackingFileManifest",
+      "description": "Manifest listing uploaded certificate/slip file IDs (max 5) for an exact tracking code.",
+      "type": "object",
+      "properties": {
+        "fileIds": { "type": "array", "description": "Up to 5 uploaded file document IDs" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fileIds", "updatedAt"]
+    },
+    "TrackingFile": {
+      "title": "TrackingFile",
+      "description": "Uploaded PDF/image certificate or slip stored either inline as base64 data URL (<= 700 KB) or in Firebase Storage (PDF up to 70 MB).",
+      "type": "object",
+      "properties": {
+        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "mimeType": {
+          "type": "string",
+          "enum": ["application/pdf", "image/jpeg", "image/png", "image/webp"]
+        },
+        "sizeBytes": { "type": "number" },
+        "dataUrl": { "type": "string", "maxLength": 960000 },
+        "downloadUrl": { "type": "string", "maxLength": 1000 },
+        "storagePath": { "type": "string", "maxLength": 260 },
+        "uploadedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["label", "fileName", "mimeType", "sizeBytes", "uploadedAt"]
+    }
+  },
+  "firestore": {
+    "/settings/{docId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Public center configuration document stored at settings/site."
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/ServiceItem" },
+      "description": "Publicly browsable service catalog managed by admins."
+    },
+    "/notices/{noticeId}": {
+      "schema": { "$ref": "#/entities/NoticeItem" },
+      "description": "Public notices and announcements managed by admins."
+    },
+    "/faqs/{faqId}": {
+      "schema": { "$ref": "#/entities/FaqItem" },
+      "description": "Public FAQ entries managed by admins."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/CustomerInquiry" },
+      "description": "Private customer PII inquiries; public create only, admin-only read/update/delete."
+    },
+    "/tracking/{trackingCode}": {
+      "schema": { "$ref": "#/entities/TrackingStatus" },
+      "description": "Public non-PII status lookup keyed by unique tracking code; no public listing."
+    },
+    "/trackingByPhone/{phone}": {
+      "schema": { "$ref": "#/entities/TrackingPhoneIndex" },
+      "description": "Public exact-key lookup index mapping a 10-digit mobile number to its tracking codes; no public listing."
+    },
+    "/trackingFiles/{trackingCode}": {
+      "schema": { "$ref": "#/entities/TrackingFileManifest" },
+      "description": "Manifest of uploaded certificate/slip IDs keyed by exact tracking code; no public listing."
+    },
+    "/trackingFiles/{trackingCode}/files/{fileId}": {
+      "schema": { "$ref": "#/entities/TrackingFile" },
+      "description": "Individual uploaded certificate or slip accessible by exact tracking code and file ID."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Allowlisted administrator UIDs."
+    }
+  }
+}
