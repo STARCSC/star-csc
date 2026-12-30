@@ -3,6 +3,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Bell,
+  BookOpen,
   Building2,
   CheckCircle2,
   ChevronDown,
@@ -39,20 +40,49 @@ import { ServiceDetailModal } from './ServiceDetailModal';
 import { ServicesPage } from './pages/ServicesPage';
 import { NoticesPage } from './pages/NoticesPage';
 import { TrackPage } from './pages/TrackPage';
+import { GuidesPage } from './pages/GuidesPage';
+import { GUIDE_ARTICLES } from '../data/articlesData';
+import {
+  AboutPage,
+  ContactPage,
+  PrivacyPolicyPage,
+  TermsPage,
+} from './pages/InfoPages';
 
 const ToolsPage = lazy(() =>
   import('./pages/ToolsPage').then((mod) => ({ default: mod.ToolsPage }))
 );
 
-export type PublicPage = 'home' | 'services' | 'notices' | 'track' | 'tools';
+export type PublicPage =
+  | 'home'
+  | 'services'
+  | 'guides'
+  | 'notices'
+  | 'track'
+  | 'tools'
+  | 'about'
+  | 'contact'
+  | 'privacy'
+  | 'terms';
 
-function readPageFromHash(): PublicPage {
-  const hash = window.location.hash.replace(/^#\/?/, '').split('?')[0].toLowerCase();
-  if (hash === 'services') return 'services';
-  if (hash === 'notices') return 'notices';
-  if (hash === 'track') return 'track';
-  if (hash === 'tools') return 'tools';
-  return 'home';
+function readRouteFromHash(): { page: PublicPage; guideId: string | null } {
+  const clean = window.location.hash.replace(/^#\/?/, '').split('?')[0];
+  const parts = clean.split('/').filter(Boolean);
+  const first = (parts[0] || '').toLowerCase();
+  if (first === 'services') return { page: 'services', guideId: null };
+  if (first === 'guides' || first === 'articles' || first === 'blog') {
+    return { page: 'guides', guideId: parts[1] ? decodeURIComponent(parts[1]) : null };
+  }
+  if (first === 'notices') return { page: 'notices', guideId: null };
+  if (first === 'track') return { page: 'track', guideId: null };
+  if (first === 'tools') return { page: 'tools', guideId: null };
+  if (first === 'about' || first === 'about-us') return { page: 'about', guideId: null };
+  if (first === 'contact' || first === 'contact-us') return { page: 'contact', guideId: null };
+  if (first === 'privacy' || first === 'privacy-policy') return { page: 'privacy', guideId: null };
+  if (first === 'terms' || first === 'terms-and-conditions' || first === 'disclaimer') {
+    return { page: 'terms', guideId: null };
+  }
+  return { page: 'home', guideId: null };
 }
 
 interface PublicPortalProps {
@@ -75,8 +105,10 @@ export function PublicPortal({
   isAdmin,
   onOpenAdmin,
 }: PublicPortalProps) {
-  const [activePage, setActivePage] = useState<PublicPage>(() => readPageFromHash());
+  const [activePage, setActivePage] = useState<PublicPage>(() => readRouteFromHash().page);
+  const [activeGuideId, setActiveGuideId] = useState<string | null>(() => readRouteFromHash().guideId);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [infoMenuOpen, setInfoMenuOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<'All' | ServiceCategory>('All');
   const [activeServiceModal, setActiveServiceModal] = useState<ServiceItem | null>(null);
   const [openFaqId, setOpenFaqId] = useState<string | null>(null);
@@ -91,19 +123,38 @@ export function PublicPortal({
 
   useEffect(() => {
     const onHashChange = () => {
-      setActivePage(readPageFromHash());
+      const next = readRouteFromHash();
+      setActivePage(next.page);
+      setActiveGuideId(next.guideId);
+      setInfoMenuOpen(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  const navigateTo = (page: PublicPage, options?: { category?: 'All' | ServiceCategory; scrollToContact?: boolean }) => {
+  const navigateTo = (
+    page: PublicPage,
+    options?: {
+      category?: 'All' | ServiceCategory;
+      scrollToContact?: boolean;
+      guideId?: string | null;
+    }
+  ) => {
     setMobileMenuOpen(false);
+    setInfoMenuOpen(false);
     if (options?.category) {
       setSelectedCategory(options.category);
     }
-    const nextHash = page === 'home' ? '#/' : `#/${page}`;
+    const nextGuideId = page === 'guides' ? (options?.guideId ?? null) : null;
+    setActiveGuideId(nextGuideId);
+
+    const nextHash =
+      page === 'home'
+        ? '#/'
+        : page === 'guides' && nextGuideId
+          ? `#/guides/${encodeURIComponent(nextGuideId)}`
+          : `#/${page}`;
     if (window.location.hash !== nextHash) {
       window.history.pushState(null, '', nextHash);
     }
@@ -123,6 +174,24 @@ export function PublicPortal({
   const handleRequestService = (svc: ServiceItem) => {
     setPreselectedApplyService(svc);
     navigateTo('services');
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        document.getElementById('csc-apply-form')?.scrollIntoView({ behavior: 'smooth' });
+      }, 120);
+    });
+  };
+
+  const handleApplyServiceByTitle = (serviceTitle: string) => {
+    const target = serviceTitle.trim().toLowerCase();
+    const matched =
+      services.find((s) => s.title.trim().toLowerCase() === target) ||
+      services.find((s) => s.title.toLowerCase().includes(target)) ||
+      services.find((s) => target.includes(s.title.toLowerCase()));
+    if (matched) {
+      handleRequestService(matched);
+      return;
+    }
+    navigateTo('services', { category: 'All' });
     requestAnimationFrame(() => {
       setTimeout(() => {
         document.getElementById('csc-apply-form')?.scrollIntoView({ behavior: 'smooth' });
@@ -157,10 +226,24 @@ export function PublicPortal({
   const navLinks: { id: PublicPage; label: string }[] = [
     { id: 'home', label: 'होम' },
     { id: 'services', label: 'सेवाएं' },
+    { id: 'guides', label: 'गाइड / लेख' },
     { id: 'notices', label: 'सूचनाएं' },
     { id: 'track', label: 'ट्रैक करें' },
     { id: 'tools', label: 'टूल्स' },
   ];
+
+  const infoLinks: { id: PublicPage; label: string }[] = [
+    { id: 'about', label: 'हमारे बारे में (About Us)' },
+    { id: 'contact', label: 'संपर्क करें (Contact Us)' },
+    { id: 'privacy', label: 'गोपनीयता नीति (Privacy Policy)' },
+    { id: 'terms', label: 'नियम व शर्तें (Terms & Disclaimer)' },
+  ];
+
+  const isInfoPageActive =
+    activePage === 'about' ||
+    activePage === 'contact' ||
+    activePage === 'privacy' ||
+    activePage === 'terms';
 
   const statusIcon =
     settings.centerStatus === 'open' ? (
@@ -244,13 +327,51 @@ export function PublicPortal({
                 </button>
               );
             })}
-            <button
-              type="button"
-              onClick={() => navigateTo('home', { scrollToContact: true })}
-              className="px-3 py-2 rounded-lg hover:text-orange-600 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              संपर्क
-            </button>
+            <div className="relative">
+              <button
+                type="button"
+                aria-expanded={infoMenuOpen}
+                onClick={() => setInfoMenuOpen((v) => !v)}
+                className={`inline-flex items-center gap-1 px-3 py-2 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  isInfoPageActive
+                    ? 'bg-orange-50 text-orange-700 font-bold border-b-2 border-orange-500'
+                    : 'hover:text-orange-600 hover:bg-slate-50'
+                }`}
+              >
+                जानकारी
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform ${infoMenuOpen ? 'rotate-180' : ''}`}
+                />
+              </button>
+              {infoMenuOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-30"
+                    onClick={() => setInfoMenuOpen(false)}
+                    aria-hidden="true"
+                  />
+                  <div className="absolute right-0 top-full mt-2 w-64 bg-white border border-slate-200 border-t-2 border-t-orange-500 rounded-xl shadow-xl py-1.5 z-40">
+                    {infoLinks.map((item) => {
+                      const isActive = activePage === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => navigateTo(item.id)}
+                          className={`w-full text-left px-4 py-2.5 text-xs font-semibold transition-colors cursor-pointer ${
+                            isActive
+                              ? 'bg-orange-50 text-orange-700 font-bold'
+                              : 'text-slate-700 hover:bg-orange-50 hover:text-orange-700'
+                          }`}
+                        >
+                          {item.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -291,13 +412,27 @@ export function PublicPortal({
                 </button>
               );
             })}
-            <button
-              type="button"
-              onClick={() => navigateTo('home', { scrollToContact: true })}
-              className="text-left px-3 py-2.5 text-sm font-semibold text-[#0a2240] hover:bg-orange-50 hover:text-orange-700 rounded-lg cursor-pointer"
-            >
-              संपर्क
-            </button>
+            <div className="my-1.5 border-t border-slate-100" />
+            <p className="px-3 pt-1 pb-0.5 text-[11px] font-bold text-slate-400">
+              जानकारी एवं नीतियाँ
+            </p>
+            {infoLinks.map((item) => {
+              const isActive = activePage === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => navigateTo(item.id)}
+                  className={`text-left px-3 py-2 text-sm rounded-lg cursor-pointer ${
+                    isActive
+                      ? 'bg-orange-50 text-orange-700 font-bold'
+                      : 'font-semibold text-slate-700 hover:bg-orange-50 hover:text-orange-700'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
           </nav>
         )}
       </header>
@@ -321,6 +456,18 @@ export function PublicPortal({
               setTrackPrefill(code);
               navigateTo('track');
             }}
+          />
+        )}
+
+        {activePage === 'guides' && (
+          <GuidesPage
+            services={services}
+            settings={settings}
+            activeArticleId={activeGuideId}
+            onSelectArticle={(id) => navigateTo('guides', { guideId: id })}
+            onBackHome={() => navigateTo('home')}
+            onApplyServiceByTitle={handleApplyServiceByTitle}
+            onGoTrack={() => navigateTo('track')}
           />
         )}
 
@@ -357,6 +504,41 @@ export function PublicPortal({
           >
             <ToolsPage onBackHome={() => navigateTo('home')} />
           </Suspense>
+        )}
+
+        {activePage === 'about' && (
+          <AboutPage
+            settings={settings}
+            onBackHome={() => navigateTo('home')}
+            onGoServices={() => navigateTo('services', { category: 'All' })}
+            onGoContact={() => navigateTo('contact')}
+            onGoTrack={() => navigateTo('track')}
+          />
+        )}
+
+        {activePage === 'contact' && (
+          <ContactPage
+            settings={settings}
+            onBackHome={() => navigateTo('home')}
+            onGoServices={() => navigateTo('services', { category: 'All' })}
+            onGoTrack={() => navigateTo('track')}
+          />
+        )}
+
+        {activePage === 'privacy' && (
+          <PrivacyPolicyPage
+            settings={settings}
+            onBackHome={() => navigateTo('home')}
+            onGoContact={() => navigateTo('contact')}
+          />
+        )}
+
+        {activePage === 'terms' && (
+          <TermsPage
+            settings={settings}
+            onBackHome={() => navigateTo('home')}
+            onGoContact={() => navigateTo('contact')}
+          />
         )}
 
         {activePage === 'home' && (
@@ -812,6 +994,71 @@ export function PublicPortal({
               </div>
             </section>
 
+            {/* Featured Service Guides & Articles */}
+            <section id="guides" className="max-w-7xl mx-auto px-4 sm:px-6 pb-16">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+                <div>
+                  <div className="flex items-center gap-3 mb-2">
+                    <div className="h-0.5 w-10 bg-orange-500" />
+                    <span className="text-xs font-bold text-orange-600 tracking-wider">
+                      उपयोगी गाइड व लेख
+                    </span>
+                  </div>
+                  <h2 className="text-2xl sm:text-3xl font-serif font-bold tracking-wide text-[#0a2240]">
+                    कैसे बनाएं और क्या कागज़ात लगेंगे?
+                  </h2>
+                  <p className="text-sm text-slate-600 mt-1">
+                    पैन कार्ड, UP फैमिली आईडी, आयुष्मान, आय/जाति/निवास व अन्य सेवाओं की {GUIDE_ARTICLES.length} आसान गाइड पढ़ें और सीधे आवेदन करें।
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigateTo('guides', { guideId: null })}
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-bold text-white bg-[#0a2240] rounded-xl hover:bg-orange-600 shadow-sm transition-colors whitespace-nowrap self-start sm:self-auto cursor-pointer"
+                >
+                  <BookOpen className="w-4 h-4" />
+                  सभी {GUIDE_ARTICLES.length} गाइड देखें
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                {GUIDE_ARTICLES.filter((a) => a.featured)
+                  .slice(0, 4)
+                  .map((art) => (
+                    <article
+                      key={art.id}
+                      className="bg-white border border-slate-200 border-t-4 border-t-[#0a2240] hover:border-t-orange-500 rounded-2xl p-5 shadow-xs hover:shadow-md transition flex flex-col justify-between gap-4"
+                    >
+                      <div className="space-y-2">
+                        <span className="text-xs font-bold text-orange-700">{art.category}</span>
+                        <h3 className="text-sm sm:text-base font-bold text-[#0a2240] leading-snug">
+                          {art.title}
+                        </h3>
+                        <p className="text-xs text-slate-600 leading-relaxed line-clamp-3">
+                          {art.summary}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 pt-3 border-t border-slate-100">
+                        <button
+                          type="button"
+                          onClick={() => navigateTo('guides', { guideId: art.id })}
+                          className="flex-1 text-center px-3 py-2 text-xs font-bold text-[#0a2240] bg-slate-100 hover:bg-orange-50 hover:text-orange-700 rounded-lg transition cursor-pointer"
+                        >
+                          गाइड पढ़ें
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleApplyServiceByTitle(art.serviceTitleMatch)}
+                          className="px-3 py-2 text-xs font-bold text-white bg-[#0a2240] hover:bg-orange-600 rounded-lg transition cursor-pointer"
+                        >
+                          आवेदन करें
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+              </div>
+            </section>
+
             {/* FAQs */}
             {faqs.length > 0 && (
               <section id="faq" className="max-w-4xl mx-auto px-4 sm:px-6 pb-20">
@@ -866,8 +1113,8 @@ export function PublicPortal({
 
       {/* Official Footer */}
       <footer className="bg-[#07192f] text-slate-300 text-xs border-t-4 border-t-orange-500">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-          <div className="flex items-start gap-4 max-w-lg">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
+          <div className="md:col-span-5 flex items-start gap-4">
             <img
               src={GENERATED_IMAGES.logo}
               alt={`${settings.shopName} लोगो`}
@@ -880,61 +1127,110 @@ export function PublicPortal({
               <p className="text-xs text-slate-400 leading-relaxed">
                 {settings.footerDisclaimer}
               </p>
-              <p className="text-xs text-slate-500 pt-1">
-                © {new Date().getFullYear()} {settings.shopName}. सर्वाधिकार सुरक्षित।
+              <p className="text-xs text-slate-400 pt-1">
+                {settings.address}, {settings.cityDistrict}
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-5 text-sm font-semibold text-slate-200">
-            <button
-              type="button"
-              onClick={() => navigateTo('home')}
-              className="hover:text-orange-400 transition-colors cursor-pointer"
-            >
-              होम
-            </button>
-            <button
-              type="button"
-              onClick={() => navigateTo('services', { category: 'All' })}
-              className="hover:text-orange-400 transition-colors cursor-pointer"
-            >
-              सेवाएं
-            </button>
-            <button
-              type="button"
-              onClick={() => navigateTo('notices')}
-              className="hover:text-orange-400 transition-colors cursor-pointer"
-            >
-              सूचनाएं
-            </button>
-            <button
-              type="button"
-              onClick={() => navigateTo('track')}
-              className="hover:text-orange-400 transition-colors cursor-pointer"
-            >
-              ट्रैक करें
-            </button>
-            <button
-              type="button"
-              onClick={() => navigateTo('tools')}
-              className="hover:text-orange-400 transition-colors cursor-pointer"
-            >
-              टूल्स
-            </button>
-            <button
-              type="button"
-              onClick={() => navigateTo('home', { scrollToContact: true })}
-              className="hover:text-orange-400 transition-colors cursor-pointer"
-            >
-              संपर्क
-            </button>
-            <button
-              type="button"
-              onClick={onOpenAdmin}
-              className="text-orange-400 hover:text-orange-300 font-bold cursor-pointer"
-            >
-              {isAdmin ? 'एडमिन पैनल' : 'एडमिन लॉगिन'}
-            </button>
+
+          <div className="md:col-span-3 space-y-3">
+            <h3 className="text-xs font-bold text-orange-400 tracking-wider">मुख्य लिंक</h3>
+            <div className="flex flex-col items-start gap-2 text-sm font-semibold text-slate-200">
+              <button
+                type="button"
+                onClick={() => navigateTo('home')}
+                className="hover:text-orange-400 transition-colors cursor-pointer"
+              >
+                होम
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('services', { category: 'All' })}
+                className="hover:text-orange-400 transition-colors cursor-pointer"
+              >
+                सेवाएं
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('guides', { guideId: null })}
+                className="hover:text-orange-400 transition-colors cursor-pointer"
+              >
+                गाइड / लेख ({GUIDE_ARTICLES.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('notices')}
+                className="hover:text-orange-400 transition-colors cursor-pointer"
+              >
+                सूचनाएं
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('track')}
+                className="hover:text-orange-400 transition-colors cursor-pointer"
+              >
+                ट्रैक करें
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('tools')}
+                className="hover:text-orange-400 transition-colors cursor-pointer"
+              >
+                टूल्स
+              </button>
+              <button
+                type="button"
+                onClick={onOpenAdmin}
+                className="text-orange-400 hover:text-orange-300 font-bold cursor-pointer"
+              >
+                {isAdmin ? 'एडमिन पैनल' : 'एडमिन लॉगिन'}
+              </button>
+            </div>
+          </div>
+
+          <div className="md:col-span-4 space-y-3">
+            <h3 className="text-xs font-bold text-orange-400 tracking-wider">
+              जानकारी एवं नीतियाँ
+            </h3>
+            <div className="flex flex-col items-start gap-2 text-sm font-semibold text-slate-200">
+              <button
+                type="button"
+                onClick={() => navigateTo('about')}
+                className="hover:text-orange-400 transition-colors cursor-pointer text-left"
+              >
+                हमारे बारे में (About Us)
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('contact')}
+                className="hover:text-orange-400 transition-colors cursor-pointer text-left"
+              >
+                संपर्क करें (Contact Us)
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('privacy')}
+                className="hover:text-orange-400 transition-colors cursor-pointer text-left"
+              >
+                गोपनीयता नीति (Privacy Policy)
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('terms')}
+                className="hover:text-orange-400 transition-colors cursor-pointer text-left"
+              >
+                नियम, शर्तें व अस्वीकरण (Terms & Disclaimer)
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="border-t border-slate-800/90">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
+            <p>© {new Date().getFullYear()} {settings.shopName}. सर्वाधिकार सुरक्षित।</p>
+            <p className="font-mono">
+              {settings.email} · +91 {settings.phone}
+            </p>
           </div>
         </div>
       </footer>

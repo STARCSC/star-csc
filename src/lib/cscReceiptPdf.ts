@@ -15,6 +15,8 @@ export interface ReceiptApplicationData {
   pdfCondition?: string;
   amount: number;
   utr: string;
+  paymentProvider?: 'razorpay' | 'upi_manual';
+  orderId?: string;
   bijliInfo?: string;
   customFieldSummary?: string;
   details?: string;
@@ -372,8 +374,23 @@ export async function generateCscReceiptPdf(
   const displayTask = `${sanitizeAscii(data.pdfTask || data.task) || 'CSC Service'}${data.qty > 1 ? ` [Qty: ${data.qty}]` : ''}${data.pdfCondition ? ` (${sanitizeAscii(data.pdfCondition)})` : ''}`;
   drawRow(p1, 'Service Group  :', sanitizeAscii(data.pdfCategory || data.category) || 'CSC Services', y + 111);
   drawRow(p1, 'Specific Task  :', displayTask.slice(0, 62), y + 92);
-  drawRow(p1, 'Payment Mode   :', 'BharatPe UPI Merchant QR Payment', y + 73);
-  drawRow(p1, '12-Digit UTR   :', data.utr, y + 54, true, NAVY, 10);
+  drawRow(
+    p1,
+    'Payment Mode   :',
+    data.paymentProvider === 'razorpay'
+      ? 'Razorpay Verified Online Payment (Auto-Verified)'
+      : 'BharatPe UPI Merchant QR Payment (Manual UTR)',
+    y + 73
+  );
+  drawRow(
+    p1,
+    data.paymentProvider === 'razorpay' ? 'Payment ID     :' : '12-Digit UTR   :',
+    data.orderId ? `${data.utr}  (Order: ${sanitizeAscii(data.orderId)})` : data.utr,
+    y + 54,
+    true,
+    NAVY,
+    data.orderId ? 8.8 : 10
+  );
   drawRow(p1, 'Fee / Amount   :', `Rs. ${data.amount}/- (PAID)`, y + 34, true, GREEN, 11);
 
   const extraNote = [

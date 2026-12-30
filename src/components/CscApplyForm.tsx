@@ -38,6 +38,12 @@ import {
   submitCustomerInquiry,
 } from '../services/firestoreService';
 import {
+  confirmRazorpayPayment,
+  fetchRazorpayStatus,
+  openRazorpayCheckout,
+  requestRazorpayOrder,
+} from '../lib/razorpay';
+import {
   CATEGORY_LABELS_HI,
   SERVICE_CATEGORIES,
   ServiceDocSpec,
@@ -101,6 +107,9 @@ export function CscApplyForm({
   // Payment modal state
   const [payModalOpen, setPayModalOpen] = useState(false);
   const [payStage, setPayStage] = useState<'active' | 'failed' | 'success'>('active');
+  const [payMethod, setPayMethod] = useState<'razorpay' | 'upi_manual'>('razorpay');
+  const [razorpayReady, setRazorpayReady] = useState<boolean | null>(null);
+  const [payError, setPayError] = useState('');
   const [utr, setUtr] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [pendingApp, setPendingApp] = useState<ReceiptApplicationData | null>(null);
@@ -439,69 +448,180 @@ export function CscApplyForm({
     });
 
     setUtr('');
+    setPayError('');
     setShareNote('');
     setPayStage('active');
+    setPayMethod('razorpay');
+    setRazorpayReady(null);
     setPayModalOpen(true);
+    void fetchRazorpayStatus().then((ready) => {
+      setRazorpayReady(ready);
+      setPayMethod(ready ? 'razorpay' : 'upi_manual');
+    });
   };
 
-  const handleVerifyPayment = async () => {
+  const finalizeApplicationAndReceipt = async (params: {
+    baseApp: ReceiptApplicationData;
+    paymentRef: string;
+    paymentProvider: 'razorpay' | 'upi_manual';
+    orderId?: string;
+    methodLabel: string;
+    verifiedAmount: number;
+  }) => {
+    const { baseApp, paymentRef, paymentProvider, orderId, methodLabel, verifiedAmount } = params;
+    const messageSummary = [
+      `पता: ${baseApp.address}`,
+      baseApp.qty > 1 ? `संख्या: ${baseApp.qty}` : '',
+      baseApp.conditionText ? `विकल्प: ${baseApp.conditionText}` : '',
+      baseApp.bijliInfo || '',
+      baseApp.customFieldSummary || '',
+      paymentProvider === 'razorpay'
+        ? `Razorpay Verified (${methodLabel}) | PayID: ${paymentRef}${orderId ? ` | Order: ${orderId}` : ''} | राशि: ₹${verifiedAmount}`
+        : `UPI UTR (मैनुअल): ${paymentRef} | राशि: ₹${verifiedAmount}`,
+      baseApp.details ? `नोट: ${baseApp.details}` : '',
+    ]
+      .filter(Boolean)
+      .join(' | ')
+      .slice(0, 495);
+
+    let trackingCode = baseApp.appId;
+    try {
+      const res = await submitCustomerInquiry({
+        customerName: baseApp.name,
+        phone: baseApp.phone,
+        serviceId: activeService?.id || '',
+        serviceName: baseApp.task,
+        preferredSlot:
+          paymentProvider === 'razorpay'
+            ? 'ऑनलाइन आवेदन (Razorpay सत्यापित)'
+            : 'ऑनलाइन आवेदन (UPI मैनुअल UTR)',
+        message: messageSummary,
+      });
+      trackingCode = res.trackingCode;
+    } catch (saveErr) {
+      console.warn('Firestore inquiry save note:', saveErr);
+    }
+
+    const finalApp: ReceiptApplicationData = {
+      ...baseApp,
+      amount: verifiedAmount,
+      trackingCode,
+      utr: paymentRef,
+      paymentProvider,
+      orderId,
+    };
+    setPendingApp(finalApp);
+
+    const docsArray = Object.values(uploadedFiles);
+    const blob = await generateCscReceiptPdf(finalApp, docsArray, {
+      phone: settings.phone || '9557054388',
+      email: settings.email || 'STARCSCSALEPUR@GMAIL.COM',
+      proprietor: settings.proprietorName || 'Mohd Sufyan',
+      address: `${settings.address}, ${settings.cityDistrict}`,
+    });
+    setLastPdfBlob(blob);
+    triggerReceiptDownload(blob, finalApp.trackingCode || finalApp.appId);
+    setPayStage('success');
+    setCaptchaVerified(false);
+    setCaptchaReset((n) => n + 1);
+  };
+
+  const handleRazorpayPay = async () => {
+    if (!pendingApp) return;
+    if (pendingApp.amount < 1) {
+      setPayError('इस सेवा की राशि ₹0 है, इसलिए ऑनलाइन भुगतान आवश्यक नहीं है।');
+      return;
+    }
+    setPayError('');
+    setVerifying(true);
+    const currentApp = pendingApp;
+    try {
+      const order = await requestRazorpayOrder({
+        amount: currentApp.amount,
+        receipt: currentApp.appId,
+        serviceName: currentApp.task,
+        customerName: currentApp.name,
+        phone: currentApp.phone,
+      });
+
+      await openRazorpayCheckout({
+        order,
+        shopName: settings.shopName,
+        description: `${currentApp.task}${currentApp.qty > 1 ? ` (Qty: ${currentApp.qty})` : ''}`,
+        customerName: currentApp.name,
+        phone: currentApp.phone,
+        onSuccess: (payload) => {
+          void (async () => {
+            setVerifying(true);
+            try {
+              const verified = await confirmRazorpayPayment({
+                razorpay_order_id: payload.razorpay_order_id,
+                razorpay_payment_id: payload.razorpay_payment_id,
+                razorpay_signature: payload.razorpay_signature,
+                expectedAmountRupees: currentApp.amount,
+              });
+              if (!verified.verified) {
+                throw new Error('भुगतान सर्वर पर सत्यापित नहीं हो सका।');
+              }
+              await finalizeApplicationAndReceipt({
+                baseApp: currentApp,
+                paymentRef: verified.paymentId,
+                paymentProvider: 'razorpay',
+                orderId: verified.orderId,
+                methodLabel: verified.method,
+                verifiedAmount: verified.amountRupees,
+              });
+            } catch (verifyErr) {
+              setPayError(
+                verifyErr instanceof Error
+                  ? verifyErr.message
+                  : 'भुगतान सत्यापन विफल रहा। यदि राशि कटी है तो संचालक से संपर्क करें।'
+              );
+              setPayStage('failed');
+            } finally {
+              setVerifying(false);
+            }
+          })();
+        },
+        onFailure: (msg) => {
+          setPayError(msg);
+          setPayStage('failed');
+          setVerifying(false);
+        },
+        onDismiss: () => {
+          setVerifying(false);
+        },
+      });
+    } catch (err) {
+      setPayError(
+        err instanceof Error
+          ? err.message
+          : 'Razorpay भुगतान शुरू नहीं हो सका। कृपया दोबारा प्रयास करें।'
+      );
+      setPayStage('failed');
+      setVerifying(false);
+    }
+  };
+
+  const handleVerifyManualUtr = async () => {
     if (!pendingApp) return;
     const cleanUtr = utr.replace(/\D/g, '').slice(0, 12);
     if (cleanUtr.length !== 12) {
+      setPayError('UPI का UTR नंबर ठीक 12 अंकों का होना अनिवार्य है। कृपया सही नंबर दर्ज करें।');
       setPayStage('failed');
       return;
     }
 
+    setPayError('');
     setVerifying(true);
     try {
-      // Save inquiry into Firestore so admin immediately sees it in ग्राहक अनुरोध
-      const messageSummary = [
-        `पता: ${pendingApp.address}`,
-        pendingApp.qty > 1 ? `संख्या: ${pendingApp.qty}` : '',
-        pendingApp.conditionText ? `विकल्प: ${pendingApp.conditionText}` : '',
-        pendingApp.bijliInfo || '',
-        pendingApp.customFieldSummary || '',
-        `UPI UTR: ${cleanUtr} | राशि: ₹${pendingApp.amount}`,
-        pendingApp.details ? `नोट: ${pendingApp.details}` : '',
-      ]
-        .filter(Boolean)
-        .join(' | ')
-        .slice(0, 495);
-
-      let trackingCode = pendingApp.appId;
-      try {
-        const res = await submitCustomerInquiry({
-          customerName: pendingApp.name,
-          phone: pendingApp.phone,
-          serviceId: activeService?.id || '',
-          serviceName: pendingApp.task,
-          preferredSlot: 'ऑनलाइन आवेदन (UPI भुगतान)',
-          message: messageSummary,
-        });
-        trackingCode = res.trackingCode;
-      } catch (saveErr) {
-        console.warn('Firestore inquiry save note:', saveErr);
-      }
-
-      const finalApp: ReceiptApplicationData = {
-        ...pendingApp,
-        trackingCode,
-        utr: cleanUtr,
-      };
-      setPendingApp(finalApp);
-
-      const docsArray = Object.values(uploadedFiles);
-      const blob = await generateCscReceiptPdf(finalApp, docsArray, {
-        phone: settings.phone || '9557054388',
-        email: settings.email || 'STARCSCSALEPUR@GMAIL.COM',
-        proprietor: settings.proprietorName || 'Mohd Sufyan',
-        address: `${settings.address}, ${settings.cityDistrict}`,
+      await finalizeApplicationAndReceipt({
+        baseApp: pendingApp,
+        paymentRef: cleanUtr,
+        paymentProvider: 'upi_manual',
+        methodLabel: 'upi',
+        verifiedAmount: pendingApp.amount,
       });
-      setLastPdfBlob(blob);
-      triggerReceiptDownload(blob, finalApp.trackingCode || finalApp.appId);
-      setPayStage('success');
-      setCaptchaVerified(false);
-      setCaptchaReset((n) => n + 1);
     } finally {
       setVerifying(false);
     }
@@ -510,6 +630,7 @@ export function CscApplyForm({
   const handleShareWhatsApp = async () => {
     if (!pendingApp) return;
     const ref = pendingApp.trackingCode || pendingApp.appId;
+    const isRazorpay = pendingApp.paymentProvider === 'razorpay';
     const lines = [
       `*नया ऑनलाइन सेवा आवेदन व भुगतान रसीद*`,
       `*${settings.shopName}*`,
@@ -522,8 +643,9 @@ export function CscApplyForm({
       `विशिष्ट सेवा: ${pendingApp.task}${pendingApp.qty > 1 ? ` [Qty: ${pendingApp.qty}]` : ''}${pendingApp.conditionText ? ` (${pendingApp.conditionText})` : ''}`,
       pendingApp.bijliInfo ? `बिजली विवरण: ${pendingApp.bijliInfo}` : '',
       pendingApp.customFieldSummary ? `अतिरिक्त विवरण: ${pendingApp.customFieldSummary}` : '',
-      `जमा शुल्क: ₹${pendingApp.amount} (BharatPe UPI)`,
-      `12-अंकों का UTR No: ${pendingApp.utr}`,
+      `जमा शुल्क: ₹${pendingApp.amount} (${isRazorpay ? 'Razorpay स्वतः सत्यापित' : 'BharatPe UPI - मैनुअल UTR'})`,
+      isRazorpay ? `Payment ID: ${pendingApp.utr}` : `12-अंकों का UTR No: ${pendingApp.utr}`,
+      isRazorpay && pendingApp.orderId ? `Order ID: ${pendingApp.orderId}` : '',
       pendingApp.details ? `नोट: ${pendingApp.details}` : '',
       `------------------------------------`,
       `कृपया डाउनलोड हुई पावती रसीद (PDF) भी WhatsApp पर अटैच करके भेजें।`,
@@ -1136,12 +1258,12 @@ export function CscApplyForm({
           type="submit"
           className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-3.5 text-sm sm:text-base font-bold text-white bg-[#0a2240] rounded-xl hover:bg-orange-600 shadow-md transition-colors cursor-pointer"
         >
-          <QrCode className="w-5 h-5" />
-          भुगतान करें और आवेदन आगे बढ़ाएं (Pay with UPI)
+          <ShieldCheck className="w-5 h-5" />
+          सुरक्षित भुगतान करें और आवेदन आगे बढ़ाएं
         </button>
       </form>
 
-      {/* BharatPe UPI Payment Modal */}
+      {/* Secure Payment Modal (Razorpay Auto-Verify + Optional Manual UPI Fallback) */}
       {payModalOpen && pendingApp && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-[2px]"
@@ -1152,12 +1274,13 @@ export function CscApplyForm({
             <div className="bg-[#0a2240] text-white px-5 py-4 flex items-center justify-between border-b-2 border-orange-500">
               <h3 className="text-base font-serif font-bold flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-orange-400" />
-                भारतपे सुरक्षित भुगतान
+                {payMethod === 'razorpay' ? 'सुरक्षित ऑनलाइन भुगतान (Razorpay)' : 'UPI QR भुगतान (मैनुअल सत्यापन)'}
               </h3>
               <button
                 type="button"
+                disabled={verifying}
                 onClick={() => setPayModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-200 hover:bg-white/10 cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-200 hover:bg-white/10 disabled:opacity-40 cursor-pointer"
                 aria-label="बंद करें"
               >
                 <X className="w-5 h-5" />
@@ -1177,47 +1300,147 @@ export function CscApplyForm({
                     </p>
                   </div>
 
-                  <div className="bg-slate-50 border border-dashed border-slate-300 rounded-xl px-4 py-2.5 text-xs text-slate-700">
-                    <p className="font-bold text-[#0a2240]">{BHARATPE_MERCHANT_NAME} ({settings.shopName})</p>
-                    <p className="font-mono text-[11px] mt-0.5">{BHARATPE_UPI_ID}</p>
+                  {/* Mode Switcher */}
+                  <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+                    <button
+                      type="button"
+                      disabled={verifying}
+                      onClick={() => {
+                        setPayError('');
+                        setPayMethod('razorpay');
+                      }}
+                      className={`px-3 py-2 text-xs font-bold rounded-lg transition cursor-pointer ${
+                        payMethod === 'razorpay'
+                          ? 'bg-[#0a2240] text-white shadow-xs'
+                          : 'text-slate-700 hover:bg-white'
+                      }`}
+                    >
+                      Razorpay (स्वतः सत्यापित)
+                    </button>
+                    <button
+                      type="button"
+                      disabled={verifying}
+                      onClick={() => {
+                        setPayError('');
+                        setPayMethod('upi_manual');
+                      }}
+                      className={`px-3 py-2 text-xs font-bold rounded-lg transition cursor-pointer ${
+                        payMethod === 'upi_manual'
+                          ? 'bg-[#0a2240] text-white shadow-xs'
+                          : 'text-slate-700 hover:bg-white'
+                      }`}
+                    >
+                      UPI QR (मैनुअल)
+                    </button>
                   </div>
 
-                  <div className="inline-block bg-white border-2 border-slate-200 rounded-2xl p-3 shadow-xs">
-                    <img
-                      src={qrApiUrl}
-                      alt="BharatPe UPI QR Code"
-                      className="w-48 h-48 mx-auto object-contain"
-                    />
-                    <p className="text-xs font-semibold text-slate-600 mt-2">
-                      PhonePe / GPay / Paytm से स्कैन करें
-                    </p>
-                  </div>
+                  {payMethod === 'razorpay' ? (
+                    <div className="space-y-4">
+                      {razorpayReady === null ? (
+                        <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 text-sm text-slate-600">
+                          सुरक्षित भुगतान गेटवे की जांच हो रही है...
+                        </div>
+                      ) : razorpayReady ? (
+                        <>
+                          <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-left space-y-2 text-xs text-emerald-950">
+                            <p className="font-bold flex items-center gap-1.5 text-emerald-800">
+                              <ShieldCheck className="w-4 h-4 shrink-0" />
+                              स्वचालित और सुरक्षित भुगतान सत्यापन
+                            </p>
+                            <p className="leading-relaxed">
+                              PhonePe, Google Pay, Paytm, UPI, डेबिट/क्रेडिट कार्ड या नेटबैंकिंग से भुगतान करें।
+                              भुगतान होते ही सर्वर द्वारा स्वतः सत्यापन कर आपकी अधिकृत PDF रसीद तुरंत डाउनलोड हो जाएगी।
+                            </p>
+                          </div>
 
-                  <div className="text-left">
-                    <label htmlFor="csc-utr" className="block text-xs font-bold text-[#0a2240] mb-1.5">
-                      12 अंकों का UTR / UPI Ref No. दर्ज करें *
-                    </label>
-                    <input
-                      id="csc-utr"
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={12}
-                      value={utr}
-                      onChange={(e) => setUtr(e.target.value.replace(/\D/g, '').slice(0, 12))}
-                      placeholder="12 अंकों का UTR नंबर"
-                      className="w-full px-3 py-2.5 text-center text-base font-mono font-bold tracking-[0.2em] border-2 border-[#0a2240] rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
-                    />
-                  </div>
+                          {payError && (
+                            <p className="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-2.5">
+                              {payError}
+                            </p>
+                          )}
 
-                  <button
-                    type="button"
-                    disabled={verifying}
-                    onClick={() => void handleVerifyPayment()}
-                    className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold text-white bg-[#0a2240] rounded-xl hover:bg-orange-600 disabled:opacity-60 transition-colors cursor-pointer"
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                    {verifying ? 'रसीद तैयार हो रही है...' : 'भुगतान सत्यापित करें और रसीद डाउनलोड करें'}
-                  </button>
+                          <button
+                            type="button"
+                            disabled={verifying}
+                            onClick={() => void handleRazorpayPay()}
+                            className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 text-sm font-bold text-white bg-[#0a2240] rounded-xl hover:bg-orange-600 disabled:opacity-60 shadow-md transition-colors cursor-pointer"
+                          >
+                            <Lock className="w-4 h-4" />
+                            {verifying
+                              ? 'सुरक्षित सत्यापन जारी है...'
+                              : `₹${pendingApp.amount} सुरक्षित भुगतान करें (Razorpay)`}
+                          </button>
+                        </>
+                      ) : (
+                        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-left space-y-2.5 text-xs text-amber-950">
+                          <p className="font-bold text-amber-900">
+                            Razorpay अभी सक्रिय नहीं है
+                          </p>
+                          <p className="leading-relaxed">
+                            स्वचालित भुगतान के लिए एडमिन द्वारा सर्वर पर <strong>RAZORPAY_KEY_ID</strong> और{' '}
+                            <strong>RAZORPAY_KEY_SECRET</strong> सेट किया जाना बाकी है। अभी आप{' '}
+                            <strong>UPI QR (मैनुअल)</strong> से भुगतान कर सकते हैं।
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => setPayMethod('upi_manual')}
+                            className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-[#0a2240] rounded-lg hover:bg-orange-600 cursor-pointer"
+                          >
+                            <QrCode className="w-4 h-4" />
+                            UPI QR से आगे बढ़ें
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <>
+                      <div className="bg-slate-50 border border-dashed border-slate-300 rounded-xl px-4 py-2.5 text-xs text-slate-700">
+                        <p className="font-bold text-[#0a2240]">{BHARATPE_MERCHANT_NAME} ({settings.shopName})</p>
+                        <p className="font-mono text-[11px] mt-0.5">{BHARATPE_UPI_ID}</p>
+                      </div>
+
+                      <div className="inline-block bg-white border-2 border-slate-200 rounded-2xl p-3 shadow-xs">
+                        <img
+                          src={qrApiUrl}
+                          alt="BharatPe UPI QR Code"
+                          className="w-48 h-48 mx-auto object-contain"
+                        />
+                        <p className="text-xs font-semibold text-slate-600 mt-2">
+                          PhonePe / GPay / Paytm से स्कैन करें
+                        </p>
+                      </div>
+
+                      <p className="text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                        इस विकल्प में संचालक आपके बैंक/UPI खाते में भुगतान का मिलान करेंगे।
+                      </p>
+
+                      <div className="text-left">
+                        <label htmlFor="csc-utr" className="block text-xs font-bold text-[#0a2240] mb-1.5">
+                          12 अंकों का UTR / UPI Ref No. दर्ज करें *
+                        </label>
+                        <input
+                          id="csc-utr"
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={12}
+                          value={utr}
+                          onChange={(e) => setUtr(e.target.value.replace(/\D/g, '').slice(0, 12))}
+                          placeholder="12 अंकों का UTR नंबर"
+                          className="w-full px-3 py-2.5 text-center text-base font-mono font-bold tracking-[0.2em] border-2 border-[#0a2240] rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
+                        />
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={verifying}
+                        onClick={() => void handleVerifyManualUtr()}
+                        className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold text-white bg-[#0a2240] rounded-xl hover:bg-orange-600 disabled:opacity-60 transition-colors cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        {verifying ? 'रसीद तैयार हो रही है...' : 'UTR दर्ज करें और रसीद डाउनलोड करें'}
+                      </button>
+                    </>
+                  )}
                 </>
               )}
 
@@ -1227,13 +1450,15 @@ export function CscApplyForm({
                     <XCircle className="w-9 h-9" />
                   </div>
                   <h4 className="text-lg font-bold text-rose-700">भुगतान सत्यापन विफल!</h4>
-                  <p className="text-sm text-slate-600">
-                    UPI का UTR नंबर ठीक <strong>12 अंकों</strong> का होना अनिवार्य है। कृपया सही नंबर दर्ज करें।
+                  <p className="text-sm text-slate-600 leading-relaxed">
+                    {payError ||
+                      'भुगतान पूरा या सत्यापित नहीं हो सका। कृपया पुनः प्रयास करें।'}
                   </p>
                   <button
                     type="button"
                     onClick={() => {
                       setUtr('');
+                      setPayError('');
                       setPayStage('active');
                     }}
                     className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold text-white bg-orange-600 rounded-xl hover:bg-orange-700 cursor-pointer"
@@ -1249,9 +1474,15 @@ export function CscApplyForm({
                   <div className="w-16 h-16 rounded-full bg-emerald-600 text-white flex items-center justify-center mx-auto shadow-lg">
                     <CheckCircle2 className="w-9 h-9" />
                   </div>
-                  <h4 className="text-lg font-bold text-emerald-800">भुगतान सफल रहा!</h4>
+                  <h4 className="text-lg font-bold text-emerald-800">
+                    {pendingApp.paymentProvider === 'razorpay'
+                      ? 'भुगतान स्वतः सत्यापित व सफल रहा!'
+                      : 'आवेदन दर्ज हुआ और रसीद तैयार है!'}
+                  </h4>
                   <p className="text-sm text-slate-600">
-                    आपकी पावती रसीद (PDF) अधिकृत मुहर व डिजिटल हस्ताक्षर सहित डाउनलोड हो रही है।
+                    {pendingApp.paymentProvider === 'razorpay'
+                      ? 'Razorpay सर्वर द्वारा भुगतान सत्यापित कर दिया गया है। आपकी अधिकृत पावती रसीद (PDF) डाउनलोड हो रही है।'
+                      : 'आपकी पावती रसीद (PDF) डाउनलोड हो रही है। संचालक UPI खाते से UTR का मिलान कर आवेदन आगे बढ़ाएंगे।'}
                   </p>
 
                   <div className="bg-slate-50 border border-emerald-200 rounded-xl px-4 py-3 flex items-center justify-between gap-2 text-left">
