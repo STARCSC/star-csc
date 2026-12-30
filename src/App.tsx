@@ -86,8 +86,13 @@ function AppContent() {
   }, []);
 
   const publicDisplayServices: ServiceItem[] = (() => {
-    const alreadyMigratedFlag =
-      typeof window !== 'undefined' && window.localStorage.getItem(CSC_REPLACED_FLAG) === '1';
+    let alreadyMigratedFlag = false;
+    try {
+      alreadyMigratedFlag =
+        typeof window !== 'undefined' && window.localStorage.getItem(CSC_REPLACED_FLAG) === '1';
+    } catch {
+      // Incognito / strict WebView browsers may block localStorage access
+    }
     if (alreadyMigratedFlag || hasMigratedToCsc48(services)) {
       return services;
     }

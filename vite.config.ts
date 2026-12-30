@@ -55,11 +55,70 @@ function addOklchFallbacks(css: string): string {
   return css.replace(/oklch\([^)]+\)/gi, (tok) => oklchToRgba(tok) ?? tok);
 }
 
+interface EstreeNode {
+  type?: string;
+  start?: number;
+  end?: number;
+  bigint?: string;
+  [key: string]: unknown;
+}
+
+// Convert numeric BigInt literals (e.g. 0n, 1000000000n) into BigInt("...") calls
+// using Vite/Rollup's built-in AST parser. Vite 8 leaves raw 0n literals in @firebase/firestore,
+// which causes a fatal parse-time SyntaxError on Safari < 14, iOS 13, and older Android WebViews.
+function replaceBigIntNodes(code: string, ast: EstreeNode): string {
+  const replacements: Array<{ start: number; end: number; value: string }> = [];
+  const visit = (node: unknown) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      for (let i = 0; i < node.length; i += 1) visit(node[i]);
+      return;
+    }
+    const obj = node as EstreeNode;
+    if (
+      obj.type === 'Literal' &&
+      typeof obj.bigint === 'string' &&
+      typeof obj.start === 'number' &&
+      typeof obj.end === 'number'
+    ) {
+      replacements.push({ start: obj.start, end: obj.end, value: obj.bigint });
+      return;
+    }
+    for (const key of Object.keys(obj)) {
+      if (key === 'loc' || key === 'range' || key === 'start' || key === 'end') continue;
+      visit(obj[key]);
+    }
+  };
+  visit(ast);
+  if (replacements.length === 0) return code;
+  replacements.sort((a, b) => b.start - a.start);
+  let out = code;
+  for (let i = 0; i < replacements.length; i += 1) {
+    const r = replacements[i];
+    out = out.slice(0, r.start) + `BigInt("${r.value}")` + out.slice(r.end);
+  }
+  return out;
+}
+
 export default defineConfig(() => {
   return {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'firestore-bigint-literal-compat',
+        enforce: 'pre',
+        transform(code, id) {
+          if (id.includes('@firebase/firestore') && id.endsWith('.js') && /[0-9]n\b/.test(code)) {
+            const ast = this.parse(code) as unknown as EstreeNode;
+            const next = replaceBigIntNodes(code, ast);
+            if (next !== code) {
+              return { code: next, map: null };
+            }
+          }
+          return null;
+        },
+      },
       {
         name: 'legacy-css-oklch-fallback',
         apply: 'build',

@@ -55,13 +55,38 @@
           root.innerHTML =
             '<div style="font-family:Arial,sans-serif;max-width:480px;margin:48px auto;padding:24px;border:2px solid #f97316;border-radius:12px;background:#fff;color:#0a2240;text-align:center;">' +
             '<h2 style="margin:0 0 10px;font-size:20px;">स्टार जन सेवा केंद्र</h2>' +
-            '<p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#334155;">वेबसाइट लोड होने में समस्या आई है। कृपया पेज को दोबारा लोड करें या Google Chrome / Firefox का नवीनतम उपलब्ध संस्करण उपयोग करें।</p>' +
+            '<p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#334155;">वेबसाइट लोड होने में समस्या आई है। कृपया इंटरनेट जांचकर पेज को दोबारा लोड करें या Google Chrome / Firefox का अपडेट किया हुआ संस्करण उपयोग करें।</p>' +
             '<button onclick="window.location.reload()" style="background:#0a2240;color:#fff;border:none;padding:10px 20px;border-radius:8px;font-size:14px;font-weight:bold;cursor:pointer;">पेज दोबारा लोड करें</button>' +
             '</div>';
         }
-        window.addEventListener('error', function () {
-          setTimeout(showFallback, 1500);
-        });
+        window.addEventListener(
+          'error',
+          function (event) {
+            var target = event && event.target;
+            if (target && target !== window) {
+              // Ignore blocked/failed external ads, fonts, or images
+              var tag = (target.tagName || '').toUpperCase();
+              var src = target.src || '';
+              var isAppScript =
+                tag === 'SCRIPT' &&
+                src &&
+                (src.indexOf(window.location.origin) === 0 || src.indexOf('/assets/') !== -1);
+              if (isAppScript) {
+                setTimeout(showFallback, 2000);
+              }
+              return;
+            }
+            // Ignore opaque cross-origin "Script error." (e.g. ad blockers)
+            if (event && event.message === 'Script error.' && !event.filename) {
+              return;
+            }
+            if (event && event.filename && event.filename.indexOf(window.location.origin) !== 0) {
+              return;
+            }
+            setTimeout(showFallback, 2500);
+          },
+          true
+        );
       })();
     </script>
   </head>

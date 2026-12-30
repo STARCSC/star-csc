@@ -1,4 +1,4 @@
-import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
+import type { PDFPage } from 'pdf-lib';
 
 export interface ReceiptApplicationData {
   appId: string;
@@ -30,19 +30,19 @@ export interface ReceiptUploadedDoc {
 }
 
 // Color palette matching the full website (#0a2240 Navy + #f97316 Saffron)
-const NAVY = rgb(10 / 255, 34 / 255, 64 / 255);
-const SAFFRON = rgb(249 / 255, 115 / 255, 22 / 255);
-const GREEN = rgb(22 / 255, 163 / 255, 74 / 255);
-const GREEN_BG = rgb(220 / 255, 252 / 255, 231 / 255);
-const SLATE_900 = rgb(15 / 255, 23 / 255, 42 / 255);
-const SLATE_600 = rgb(71 / 255, 85 / 255, 105 / 255);
-const SLATE_400 = rgb(148 / 255, 163 / 255, 184 / 255);
-const SLATE_200 = rgb(226 / 255, 232 / 255, 240 / 255);
-const SLATE_50 = rgb(248 / 255, 250 / 255, 252 / 255);
-const BLUE_BG = rgb(240 / 255, 249 / 255, 255 / 255);
-const BLUE_BORDER = rgb(186 / 255, 230 / 255, 253 / 255);
-const BLUE_TEXT = rgb(2 / 255, 132 / 255, 199 / 255);
-const WHITE = rgb(1, 1, 1);
+const NAVY_TUPLE = [10 / 255, 34 / 255, 64 / 255] as const;
+const SAFFRON_TUPLE = [249 / 255, 115 / 255, 22 / 255] as const;
+const GREEN_TUPLE = [22 / 255, 163 / 255, 74 / 255] as const;
+const GREEN_BG_TUPLE = [220 / 255, 252 / 255, 231 / 255] as const;
+const SLATE_900_TUPLE = [15 / 255, 23 / 255, 42 / 255] as const;
+const SLATE_600_TUPLE = [71 / 255, 85 / 255, 105 / 255] as const;
+const SLATE_400_TUPLE = [148 / 255, 163 / 255, 184 / 255] as const;
+const SLATE_200_TUPLE = [226 / 255, 232 / 255, 240 / 255] as const;
+const SLATE_50_TUPLE = [248 / 255, 250 / 255, 252 / 255] as const;
+const BLUE_BG_TUPLE = [240 / 255, 249 / 255, 255 / 255] as const;
+const BLUE_BORDER_TUPLE = [186 / 255, 230 / 255, 253 / 255] as const;
+const BLUE_TEXT_TUPLE = [2 / 255, 132 / 255, 199 / 255] as const;
+const WHITE_TUPLE = [1, 1, 1] as const;
 
 function sanitizeAscii(str: string): string {
   if (!str) return '';
@@ -145,6 +145,21 @@ export async function generateCscReceiptPdf(
     address?: string;
   } = {}
 ): Promise<Blob> {
+  const { PDFDocument, rgb, StandardFonts } = await import('pdf-lib');
+  const NAVY = rgb(...NAVY_TUPLE);
+  const SAFFRON = rgb(...SAFFRON_TUPLE);
+  const GREEN = rgb(...GREEN_TUPLE);
+  const GREEN_BG = rgb(...GREEN_BG_TUPLE);
+  const SLATE_900 = rgb(...SLATE_900_TUPLE);
+  const SLATE_600 = rgb(...SLATE_600_TUPLE);
+  const SLATE_400 = rgb(...SLATE_400_TUPLE);
+  const SLATE_200 = rgb(...SLATE_200_TUPLE);
+  const SLATE_50 = rgb(...SLATE_50_TUPLE);
+  const BLUE_BG = rgb(...BLUE_BG_TUPLE);
+  const BLUE_BORDER = rgb(...BLUE_BORDER_TUPLE);
+  const BLUE_TEXT = rgb(...BLUE_TEXT_TUPLE);
+  const WHITE = rgb(...WHITE_TUPLE);
+
   const pdfDoc = await PDFDocument.create();
   const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
@@ -156,7 +171,7 @@ export async function generateCscReceiptPdf(
   const totalPages = 1 + imageDocs.length;
 
   const drawFrameAndHeader = (
-    page: ReturnType<typeof pdfDoc.addPage>,
+    page: PDFPage,
     pageNum: number
   ) => {
     // Double certificate border (Navy + Saffron)

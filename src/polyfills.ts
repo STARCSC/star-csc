@@ -206,4 +206,24 @@
       // read-only crypto object in some environments
     }
   }
+
+  // BigInt runtime fallback for Safari < 14 / Chrome < 67 / older Android WebViews.
+  // Modern browsers already define native BigInt and skip this entirely.
+  if (typeof (globalThis as { BigInt?: unknown }).BigInt !== 'function') {
+    const bigIntFallback = Object.assign(
+      function BigIntFallback(value: string | number | boolean): number {
+        const n = Number(value);
+        return Number.isNaN(n) ? 0 : n;
+      },
+      {
+        asUintN(_bits: number, value: number): number {
+          return value;
+        },
+        asIntN(_bits: number, value: number): number {
+          return value;
+        },
+      }
+    );
+    (globalThis as unknown as { BigInt: unknown }).BigInt = bigIntFallback;
+  }
 })();
